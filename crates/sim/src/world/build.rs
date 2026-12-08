@@ -905,6 +905,24 @@ impl World {
             .find_map(|(idx, (c, &d))| (d < c.count).then_some((idx, c.item, c.count - d)))
     }
 
+    /// How much of `item` unfinished build sites still need delivered, in all (#1112): the
+    /// remaining count of each cost entry naming it, over every paid site.
+    pub fn site_demand(&self, item: ItemId, defs: &Defs) -> u32 {
+        self.sites
+            .values()
+            .filter(|s| !s.free)
+            .map(|s| {
+                defs.building(s.building)
+                    .cost
+                    .iter()
+                    .zip(&s.delivered)
+                    .filter(|(c, _)| c.item == item)
+                    .map(|(c, &d)| c.count.saturating_sub(d))
+                    .sum::<u32>()
+            })
+            .sum()
+    }
+
     /// Whether any stockpile tile or ground stack holds `item` at all, reachability aside: the
     /// cheap half of `nearest_source`, checked before paying for a flood. A build job stuck on
     /// an item nothing in the world has yet (for example a bed with no wood anywhere) would

@@ -201,7 +201,12 @@ impl World {
     /// haul fetches the tool; nothing else is fetched, and no batch runs, until it arrives.
     pub fn needs_tending(&self, pos: Pos, defs: &Defs) -> bool {
         let every = defs.jobs.tend_every;
-        every > 0 && self.anchored(pos).is_some_and(|b| b.wear >= every)
+        // A machine that makes the tending tool is never held up for one (#1112): at 0 Tools it
+        // would wait on itself.
+        let makes_tool = self
+            .recipe_at(pos, defs)
+            .is_some_and(|r| defs.item_id(TEND_ITEM) == Some(r.output.item));
+        every > 0 && !makes_tool && self.anchored(pos).is_some_and(|b| b.wear >= every)
     }
 
     /// `Command::SetShare`: sets `to`'s share of the output of the recipe building anchored on

@@ -185,8 +185,13 @@ pub fn view(session: &Session, edit: &BuildingEdit) -> BuildingView {
     let output_stored = recipe.map_or_else(String::new, |r| {
         let n = world.stored_total(r.output.item);
         let name = plural(&defs.item(r.output.item).name);
-        if r.stock_limit > 0 {
-            format!("{name} {n}, stops at {}", r.stock_limit)
+        if let Some(cap) = world.stock_cap(r, defs) {
+            let why = if cap > r.stock_limit {
+                "open bills and sites need it"
+            } else {
+                "nothing needs more"
+            };
+            format!("{name} {n}, stops at {cap}: {why}")
         } else {
             format!("{name} {n}")
         }
@@ -218,7 +223,7 @@ pub fn view(session: &Session, edit: &BuildingEdit) -> BuildingView {
     {
         notes.push(format!(
             "Idle: {} {} in stores",
-            r.stock_limit,
+            world.stock_cap(r, defs).unwrap_or(r.stock_limit),
             plural(&defs.item(r.output.item).name)
         ));
     }

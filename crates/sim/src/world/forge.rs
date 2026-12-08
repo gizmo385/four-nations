@@ -227,9 +227,23 @@ impl World {
     /// to describe the crafter's task to the player.
     pub fn craft_idle(&self, pos: Pos, defs: &Defs) -> bool {
         let Some(recipe) = self.recipe_at(pos, defs) else { return false };
-        recipe.stock_limit > 0
-            && self.craft(pos).is_none()
-            && self.stored_total(recipe.output.item) >= recipe.stock_limit
+        self.craft(pos).is_none()
+            && self
+                .stock_cap(recipe, defs)
+                .is_some_and(|cap| self.stored_total(recipe.output.item) >= cap)
+    }
+
+    /// Where `recipe`'s output stops being made (#1112): its `stock_limit`, raised to what open
+    /// bills and unfinished build sites still need of it, so a cap never sits below the demand
+    /// it feeds. `None` for no limit.
+    pub fn stock_cap(&self, recipe: &RecipeDef, defs: &Defs) -> Option<u32> {
+        (recipe.stock_limit > 0)
+            .then(|| recipe.stock_limit.max(self.open_demand(recipe.output.item, defs)))
+    }
+
+    /// What open bills and unfinished build sites still need of `item`.
+    pub fn open_demand(&self, item: ItemId, defs: &Defs) -> u32 {
+        self.site_demand(item, defs) + self.bill_owed(item, defs)
     }
 
     /// Adds a delivered stack to the building's batch under way, up to what the recipe still

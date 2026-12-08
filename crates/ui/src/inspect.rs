@@ -357,7 +357,10 @@ pub fn teaching_lines(world: &World, defs: &Defs, def: &BuildingDef, at: Pos) ->
     {
         let made = plural(&defs.item(r.output.item).name);
         let held = world.stored_total(r.output.item);
-        out.push(format!("Grows {made}: {held}/{} in stores", r.stock_limit));
+        out.push(format!(
+            "Grows {made}: {held}/{} in stores",
+            world.stock_cap(r, defs).unwrap_or(r.stock_limit)
+        ));
     }
     if let Some(c) = &def.chi_regen {
         let now = if world.chi_stone_at(at, defs) > 1.0 { ", warm now" } else { "" };
@@ -402,7 +405,10 @@ pub fn recipe_lines(world: &World, defs: &Defs, anchor: Pos) -> Vec<String> {
     let made = plural(&defs.item(recipe.output.item).name);
     let mut lines = vec![format!("Making: {made}")];
     if world.craft_idle(anchor, defs) {
-        lines.push(format!("Idle: {} {made} in stores", recipe.stock_limit));
+        lines.push(format!(
+            "Idle: {} {made} in stores",
+            world.stock_cap(recipe, defs).unwrap_or(recipe.stock_limit)
+        ));
     }
     lines.push(recipes_line(world, defs, anchor));
     lines
