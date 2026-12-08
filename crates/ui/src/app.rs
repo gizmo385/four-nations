@@ -1488,6 +1488,10 @@ impl App {
                         (WayKind::Build(_), Some(tech)) => {
                             self.ui.notice = format!("Research {tech} first");
                         }
+                        (WayKind::Bend(_), _) => {
+                            self.ui.notice =
+                                "Bend it with the Bend tool, on a pile of ore".to_owned();
+                        }
                         (WayKind::Caravan, _) => {
                             self.ui.notice = "Trade for it when that caravan camps (M)".to_owned();
                         }
