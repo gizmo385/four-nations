@@ -59,7 +59,6 @@ impl Key {
             KeyCode::Right => "Right".to_owned(),
             KeyCode::Home => "Home".to_owned(),
             KeyCode::End => "End".to_owned(),
-            KeyCode::Insert => "Ins".to_owned(),
             KeyCode::F(n) => format!("F{n}"),
             other => format!("{other:?}"),
         };
