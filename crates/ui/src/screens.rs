@@ -131,6 +131,8 @@ pub fn kind_tone(kind: Kind) -> Tone {
         Kind::Trade => Tone::Ok,
         // No research target with points banked (#656): idle capacity, a caution.
         Kind::Research => Tone::Warn,
+        // A settler going Starving (#1109): a life at stake.
+        Kind::Starving => Tone::Bad,
     }
 }
 

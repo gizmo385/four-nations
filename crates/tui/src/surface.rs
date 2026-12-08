@@ -1753,6 +1753,8 @@ fn event_kind_for_alert(entry: &AlertEntry) -> Option<EventKind> {
         AlertKind::Season => Some(EventKind::Season),
         AlertKind::Stockpile => Some(EventKind::Stockpile),
         AlertKind::Bend => Some(EventKind::BendFailed),
+        // "Tsomo is starving" (#1109): the named form of a Starving need flag.
+        AlertKind::Starving => Some(EventKind::Need),
         AlertKind::Chart
         | AlertKind::Agent
         | AlertKind::BendTip
