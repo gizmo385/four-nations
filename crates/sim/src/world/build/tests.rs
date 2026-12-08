@@ -1218,3 +1218,41 @@ fn a_pocket_with_water_but_no_stores_still_counts_as_shut_in() {
     assert!(reach.anchor && reach.stockpile == Some(true), "moved to the stores' side");
     assert!(w.units[1].pos.x <= 3, "{:?}", w.units[1].pos);
 }
+
+/// #1110: a brick fetched for the stone entry used to land on the full brick entry, so sites
+/// swallowed far more brick than they cost and never asked for the rest (Steel).
+#[test]
+fn delivery_never_exceeds_cost_and_a_later_entry_still_gets_its_material() {
+    let units: Vec<Pos> = (0..6).map(|i| at(1 + i % 3, 1 + i / 3)).collect();
+    let (mut w, defs) = setup_as(Nation::Fire, &GRID, &units);
+    let brick = defs.item_id("brick").unwrap();
+    let stone = defs.item_id("stone").unwrap();
+    let steel = defs.item_id("steel").unwrap();
+    let joinery = defs.building_id("ember_joinery").unwrap();
+    let cost = defs.building(joinery).cost.clone();
+    if let Some(tech) = defs.building(joinery).unlocked_by {
+        w.grant_tech(tech);
+    }
+    w.designate_stockpile(at(0, 0)).unwrap();
+    w.designate_stockpile(at(0, 1)).unwrap();
+    w.designate_stockpile(at(0, 2)).unwrap();
+    w.stored.insert(at(0, 0), Stack { item: brick, count: 200 });
+    w.stored.insert(at(0, 1), Stack { item: stone, count: 2 });
+    w.stored.insert(at(0, 2), Stack { item: steel, count: 11 });
+    let job = w.designate_build(at(5, 1), joinery, &defs).unwrap();
+    for _ in 0..12000 {
+        if w.job(job).is_none() {
+            break;
+        }
+        w.tick(&defs);
+        if let Some((_, delivered, _)) = w.build_site(at(5, 1)) {
+            for (c, &d) in cost.iter().zip(delivered) {
+                assert!(d <= c.count, "{:?} delivered {d} of {}", c.item, c.count);
+            }
+        }
+    }
+    assert_eq!(w.building_at(at(5, 1)), Some(joinery));
+    assert_eq!(w.stored_total(steel), 9, "exactly its 2 steel was taken");
+    let used = (200 - w.stored_total(brick)) + (2 - w.stored_total(stone));
+    assert_eq!(used, 10 + 8, "10 brick, and 8 brick or stone for the stone");
+}

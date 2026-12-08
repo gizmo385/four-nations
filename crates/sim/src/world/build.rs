@@ -1084,13 +1084,32 @@ impl World {
         let Some(site) = self.sites.get(&pos) else { return };
         let cost = &defs.building(site.building).cost;
         let stands_for = self.stands_for(stack.item, defs);
-        let Some(idx) = cost
-            .iter()
-            .position(|c| c.item == stack.item)
-            .or_else(|| cost.iter().position(|c| stands_for == Some(c.item)))
+        // The entry that is still short wins: a direct match first, then one the item stands in
+        // for. Matching only the first entry by item would pour a brick fetched for the stone
+        // entry into a full brick entry, over-delivering it and starving the rest (#1110).
+        let short = |idx: usize| site.delivered.get(idx).copied().unwrap_or(0) < cost[idx].count;
+        let Some(idx) = (cost.iter().enumerate())
+            .find(|&(i, c)| c.item == stack.item && short(i))
+            .or_else(|| {
+                (cost.iter().enumerate()).find(|&(i, c)| stands_for == Some(c.item) && short(i))
+            })
+            .map(|(i, _)| i)
         else {
+            // Nothing it pays for is still short (or it pays for nothing): not lost, back on
+            // the ground by the site for hauling.
+            if cost.iter().any(|c| c.item == stack.item || stands_for == Some(c.item)) {
+                self.place_ground(pos, stack);
+            }
             return;
         };
+        // Never past the cost: a trip's worth bigger than the shortfall leaves the rest by the
+        // site for hauling (#1110).
+        let room = cost[idx].count - site.delivered.get(idx).copied().unwrap_or(0);
+        let mut stack = stack;
+        if stack.count > room {
+            self.place_ground(pos, Stack { item: stack.item, count: stack.count - room });
+            stack.count = room;
+        }
         let direct = cost[idx].item == stack.item;
         let site = self.sites.get_mut(&pos).expect("just read");
         if site.stand_in_delivered.len() <= idx {
