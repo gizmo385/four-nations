@@ -32,8 +32,8 @@ power are how a city meets those wants at scale.
    **Who you invite decides which chains you need**, and phase 6's draw steering (#761) already
    lets the player choose who comes.
 4. **Standing pays back in play.** Citizens and Notables work faster and draw newcomers. Only
-   Notables can crew a power plant and sit on the capstone's council. The city's goal becomes
-   its people's standing, not a headcount.
+   Notables sit on the capstone's council. Anyone can crew a power plant, Notables first
+   (#1113). The city's goal becomes its people's standing, not a headcount.
 5. **The factory is the means.** Goods are made in recipe buildings, as everything is today.
    Machines (recipe buildings that run themselves), freight links and power with a load are how a
    city of 40 keeps up with 40 people's wants. Steel becomes an input to several goods instead of
@@ -83,7 +83,7 @@ The seven rules in research-horizons.md still hold. Five more for this era:
 |---|---|---|
 | **Settler** | Every resident starts here, as today | Nothing new |
 | **Citizen** | Their Citizen wants have been met for 15 minutes | Works 15% faster at everything. Adds +0.05 to draw, up to +0.4 for the city |
-| **Notable** | A Citizen whose Notable wants have been met for 30 minutes | Works 30% faster. Can crew a power plant (layer 4) and sit on the council (the goal) |
+| **Notable** | A Citizen whose Notable wants have been met for 30 minutes | Works 30% faster. Takes a power plant's crew posts first (layer 4) and sits on the council (the goal) |
 
 A want unmet for 20 minutes drops the resident one tier, and they climb back the same way. The
 Avatar and other guests have no tier. Tiers are per resident, saved with `serde(default)`, and
@@ -261,7 +261,8 @@ for the glyph map, and haulers stop mattering. That's question 4.
 draw on a source's `capacity`. Over capacity, every machine on that source slows in proportion (a
 brownout). Nothing stops. Every existing building keeps power.md's speed-up rule.
 
-The era's sources are **plants**, crewed by **Notables**. A lightning plant crewed by Fire
+The era's sources are **plants**, crewed by residents of any tier, **Notables** first (#1113: a city
+with no Notables must still be able to power its way to them). A lightning plant crewed by Fire
 Notables is Republic City's power station. Wind Farms (Air) need no crew but vary by season.
 Hydro Mills (Water) sit on the bank. Geothermal Vents (Earth) are small and stack along the rock.
 So your best-served residents power the city, which ties standing back into the machines that

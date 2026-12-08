@@ -1354,7 +1354,7 @@ count = 8
 buildings = ["lightning_plant", "steel_foundry"]
 [[tech.unlocks.upgrades]]
 building = "lightning_plant"
-automate = { rate = 1.0, radius = 6, capacity = 4, crew = 4, per_crew = 3 }
+automate = { rate = 1.0, radius = 6, capacity = 4, crew = 4, per_crew = 3, crew_tier = "settler" }
 
 [[tech]]
 id = "geothermal_vents"
@@ -1388,7 +1388,7 @@ count = 8
 buildings = ["hydro_mill", "parka_works"]
 [[tech.unlocks.upgrades]]
 building = "hydro_mill"
-automate = { rate = 0.75, radius = 5, beside = ["water", "river", "lake", "canal"], capacity = 5, crew = 2, per_crew = 3 }
+automate = { rate = 0.75, radius = 5, beside = ["water", "river", "lake", "canal"], capacity = 5, crew = 2, per_crew = 3, crew_tier = "settler" }
 
 [[tech]]
 id = "wind_farms"

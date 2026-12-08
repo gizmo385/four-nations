@@ -3,6 +3,7 @@
 
 use fn_sim::building::{BuildingDef, BuildingId};
 use fn_sim::defs::Terrain;
+use fn_sim::standing::Tier;
 use fn_sim::world::{ChartStanding, PlotStage, Unit};
 use fn_sim::{Defs, Pos, World};
 
@@ -176,7 +177,7 @@ fn power_lines(world: &World, defs: &Defs, anchor: Pos, building: BuildingId) ->
 }
 
 /// A running yard's load and crew (docs/design/factory-endgame.md, "Layer 4", #1030): `Load: 8
-/// of 6 draw, machines at 75%`, and on a plant `Crew: 2 of 4 Notables`.
+/// of 6 draw, machines at 75%`, and on a plant `Crew: 2 of 4 residents`.
 pub fn load_lines(world: &World, defs: &Defs, anchor: Pos) -> Vec<String> {
     let Some(load) = world.yard_loads(defs).get(&anchor).copied() else { return Vec::new() };
     let mut lines = vec![match load.capacity {
@@ -190,7 +191,12 @@ pub fn load_lines(world: &World, defs: &Defs, anchor: Pos) -> Vec<String> {
     }];
     let (crewed, slots) = load.crew;
     if slots > 0 {
-        lines.push(format!("Crew: {crewed} of {slots} Notables"));
+        let who = match load.crew_tier {
+            Tier::Settler => "residents",
+            Tier::Citizen => "Citizens",
+            Tier::Notable => "Notables",
+        };
+        lines.push(format!("Crew: {crewed} of {slots} {who}"));
     }
     lines
 }

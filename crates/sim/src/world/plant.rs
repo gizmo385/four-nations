@@ -6,11 +6,12 @@
 //! brownout. Nothing stops. A yard with no capacity (0) has no limit, which is every source's yard
 //! before the era's plants.
 //!
-//! A **plant** is a yard with `crew` slots: each Notable crewing it adds `per_crew` to its
-//! capacity. Crews aren't stored: `World::crews` deals the city's Notables out afresh each time,
-//! in unit order, to the plants in anchor order, each to the first with a free slot whose
-//! nation it shares (a plant unlocked by a nation's tech takes only that nation's Notables).
-//! Crewing is a post, not a walk: a crewing Notable still works and rests as ever.
+//! A **plant** is a yard with `crew` slots: each resident crewing it adds `per_crew` to its
+//! capacity. Crews aren't stored: `World::crews` deals the city's residents out afresh each
+//! time, highest tier first and then in unit order (#1113), to the plants in anchor order, each
+//! to the first with a free slot, a tier at least its `crew_tier`, and a nation it shares (a
+//! plant unlocked by a nation's tech takes only that nation's residents).
+//! Crewing is a post, not a walk: a crewing resident still works and rests as ever.
 
 use std::collections::BTreeMap;
 
@@ -24,8 +25,10 @@ pub struct YardLoad {
     pub draw: u32,
     /// `None` for no limit.
     pub capacity: Option<u32>,
-    /// Notables crewing it, and its crew slots.
+    /// Residents crewing it, and its crew slots.
     pub crew: (u32, u32),
+    /// The lowest tier that can crew it (#1113).
+    pub crew_tier: Tier,
 }
 
 impl YardLoad {
@@ -46,27 +49,29 @@ impl World {
         if !self.has_kind(Kind::Automates) {
             return out;
         }
-        let plants: Vec<(Pos, u32, Option<Nation>)> = self
+        let plants: Vec<(Pos, u32, Option<Nation>, Tier)> = self
             .of_kind(Kind::Automates)
             .filter_map(|b| {
                 let (tech, a) = defs.building(b.id).automate_upgrade.as_ref()?;
                 (a.crew > 0 && self.research.is_known(*tech))
-                    .then(|| (b.anchor, a.crew, defs.tech(*tech).nation))
+                    .then(|| (b.anchor, a.crew, defs.tech(*tech).nation, a.crew_tier))
             })
             .collect();
         if plants.is_empty() {
             return out;
         }
-        for unit in self.units.iter().filter(|u| u.is_settler()) {
-            if unit.standing.tier != Tier::Notable {
-                continue;
-            }
+        // Higher tiers are dealt posts first (the sort is stable, so unit order holds within a
+        // tier): a plant open to Settlers still goes to the city's Notables before anyone else.
+        let mut crew: Vec<&Unit> = self.units.iter().filter(|u| u.is_settler()).collect();
+        crew.sort_by_key(|u| std::cmp::Reverse(u.standing.tier));
+        for unit in crew {
             let nation = self.nation_of(unit);
-            let post = plants.iter().find(|&&(at, slots, takes)| {
-                takes.is_none_or(|n| n == nation)
+            let post = plants.iter().find(|&&(at, slots, takes, least)| {
+                unit.standing.tier >= least
+                    && takes.is_none_or(|n| n == nation)
                     && out.get(&at).map_or(0, |c| c.len() as u32) < slots
             });
-            if let Some(&(at, _, _)) = post {
+            if let Some(&(at, _, _, _)) = post {
                 out.entry(at).or_default().push(unit.id);
             }
         }
@@ -88,7 +93,10 @@ impl World {
             }
             let crewed = crews.get(&s.anchor).map_or(0, |c| c.len() as u32);
             let capacity = (a.capacity > 0).then_some(a.capacity + crewed * a.per_crew);
-            out.insert(s.anchor, YardLoad { draw: 0, capacity, crew: (crewed, a.crew) });
+            out.insert(
+                s.anchor,
+                YardLoad { draw: 0, capacity, crew: (crewed, a.crew), crew_tier: a.crew_tier },
+            );
         }
         out
     }

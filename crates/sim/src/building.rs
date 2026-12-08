@@ -696,9 +696,11 @@ pub struct AutomateDef {
     /// The draw its machines share before they brown out (docs/design/factory-endgame.md,
     /// "Layer 4", #1030), before crew. 0: no limit, the yard of every source before plants.
     pub capacity: u32,
-    /// Notables who can crew it (`World::crews`), each adding `per_crew` to `capacity`.
+    /// Residents who can crew it (`World::crews`), each adding `per_crew` to `capacity`.
     pub crew: u32,
     pub per_crew: u32,
+    /// The lowest tier that can crew it (#1113); higher tiers are dealt a post first.
+    pub crew_tier: crate::standing::Tier,
 }
 
 impl AuraDef {
@@ -2555,6 +2557,7 @@ fn link_upgrades(buildings: &mut [BuildingDef], techs: &[TechDef]) -> Result<(),
                     capacity: a.capacity,
                     crew: a.crew,
                     per_crew: a.per_crew,
+                    crew_tier: a.crew_tier,
                 };
                 b.automate_upgrade = Some((TechId(t as u16), def));
             }
