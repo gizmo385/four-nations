@@ -3,7 +3,7 @@
 //! for traders, the accent for research, the bad one for a death) with a bold heading and a
 //! close button, a line or two under it, and a button for every contextual action it carries
 //! (`fn_ui::notice::NoticeAction`). Past the cap a "+N more" row with "Dismiss all" closes the
-//! stack. In Select mode `Enter` runs the top notice's first action and `Del` (or `Esc`, with
+//! stack. In Select mode `Ins` runs the top notice's first action and `Del` (or `Esc`, with
 //! nothing selected) dismisses the top notice (`App`).
 //!
 //! Like the side panel, this never touches the game: a click comes back as a [`Click`] for the
@@ -33,7 +33,7 @@ pub enum Click {
     /// The close button of the notice with this id.
     Dismiss(u64),
     /// One of its action buttons, on the notice with this id: the action, then the notice is
-    /// dismissed, as `Enter` on the top notice does.
+    /// dismissed, as `Ins` on the top notice does.
     Act(u64, NoticeAction),
     /// "Dismiss all", on the "+N more" row.
     DismissAll,

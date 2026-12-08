@@ -575,6 +575,10 @@ pub struct UpgradeAura {
     pub study: Option<f32>,
 }
 
+fn default_crew_tier() -> crate::standing::Tier {
+    crate::standing::Tier::Notable
+}
+
 /// The `automate` upgrade's value (#725): `rate` 0.1 to 1.0, `radius` 1 to 8 (unscaled, from
 /// the source's footprint), and `beside` (#1037), terrains a machine's own footprint must touch
 /// to run (Water's race, Earth's face); empty for anywhere in reach.
@@ -588,11 +592,15 @@ pub struct UpgradeAutomate {
     /// The draw its machines can share before they brown out (#1030); 0 for no limit.
     #[serde(default)]
     pub capacity: u32,
-    /// Notables who can crew it, each adding `per_crew` to `capacity` (#1030).
+    /// Residents who can crew it, each adding `per_crew` to `capacity` (#1030).
     #[serde(default)]
     pub crew: u32,
     #[serde(default)]
     pub per_crew: u32,
+    /// The lowest standing tier that can crew it (#1113). Defaults to Notable; the plants set
+    /// `settler` so a city without Notables can still power its way to them.
+    #[serde(default = "default_crew_tier")]
+    pub crew_tier: crate::standing::Tier,
 }
 
 /// A school: one permanent fork in a nation's tree (`[[school]]` in `data/research.toml`,

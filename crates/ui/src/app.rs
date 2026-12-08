@@ -264,6 +264,9 @@ impl App {
             Action::DismissNotice => {
                 self.ui.alerts.notices_mut().dismiss_newest();
             }
+            // `Ins` runs the newest notice's first button, and the notice is done with. `Enter`
+            // is the map's alone (#1111): a notice never takes it.
+            Action::ActOnNotice => self.act_on_notice(),
             Action::NextUnit if self.ui.tool == Tool::Select => self.ui.cycle(&self.session, 1),
             Action::PrevUnit if self.ui.tool == Tool::Select => self.ui.cycle(&self.session, -1),
             Action::Follow if self.ui.tool == Tool::Select => {
@@ -557,6 +560,7 @@ impl App {
             | Action::NextUnit
             | Action::PrevUnit
             | Action::DismissNotice
+            | Action::ActOnNotice
             | Action::Follow => {}
         }
     }
@@ -1484,6 +1488,10 @@ impl App {
                         (WayKind::Build(_), Some(tech)) => {
                             self.ui.notice = format!("Research {tech} first");
                         }
+                        (WayKind::Bend(_), _) => {
+                            self.ui.notice =
+                                "Bend it with the Bend tool, on a pile of ore".to_owned();
+                        }
                         (WayKind::Caravan, _) => {
                             self.ui.notice = "Trade for it when that caravan camps (M)".to_owned();
                         }
@@ -1653,6 +1661,18 @@ impl App {
         false
     }
 
+    /// `Ins`: the newest corner notice's first button (#945), then the notice is done with.
+    fn act_on_notice(&mut self) {
+        let top =
+            self.ui.alerts.notices().shown().next().map(|n| (n.id, n.actions.first().copied()));
+        if let Some((id, first)) = top {
+            if let Some(first) = first {
+                self.do_notice_action(first);
+            }
+            self.ui.alerts.notices_mut().dismiss(id);
+        }
+    }
+
     /// `Enter`. In Select mode it selects the unit under the cursor (again: the next one on that
     /// tile). In a tool the first sets a corner, the second applies the tool to every tile of the
     /// rectangle through `fn_ui`'s shared logic, and the tool stays active for the next one. The
@@ -1662,17 +1682,6 @@ impl App {
             return self.set_foot(head);
         }
         if self.ui.tool == Tool::Select {
-            // A corner notice up (#945) is what `Enter` answers first, while nobody is selected:
-            // its first button, and the notice is done with.
-            let top =
-                self.ui.alerts.notices().shown().next().map(|n| (n.id, n.actions.first().copied()));
-            if self.ui.selected.is_none()
-                && let Some((id, Some(first))) = top
-            {
-                self.do_notice_action(first);
-                self.ui.alerts.notices_mut().dismiss(id);
-                return;
-            }
             if self.open_place_here() {
                 return;
             }

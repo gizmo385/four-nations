@@ -48,7 +48,7 @@ impl World {
     }
 
     /// How many of `item` queued bills still owe, in all.
-    fn bill_owed(&self, item: ItemId, defs: &Defs) -> u32 {
+    pub(super) fn bill_owed(&self, item: ItemId, defs: &Defs) -> u32 {
         self.research.bills_owed(defs).filter(|&(_, i, _)| i == item).map(|(_, _, n)| n).sum()
     }
 

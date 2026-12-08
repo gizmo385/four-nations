@@ -125,6 +125,7 @@ fn build_table() -> Vec<Binding> {
     add(Key::plain(BackTab), Action::PrevUnit);
     add(Key::ch('f'), Action::Follow);
     add(Key::plain(KeyCode::Delete), Action::DismissNotice);
+    add(Key::plain(KeyCode::Insert), Action::ActOnNotice);
 
     for tool in Tool::ALL {
         // Select is Esc; every other tool has a letter.
@@ -203,7 +204,7 @@ pub fn spectator_allowed(action: Action) -> bool {
         Action::Cancel => false,
         Action::NextUnit | Action::PrevUnit | Action::Follow => true,
         // A spectator has no notices of its own.
-        Action::DismissNotice => false,
+        Action::DismissNotice | Action::ActOnNotice => false,
         Action::ShowResearch
         | Action::ShowLog
         | Action::ShowHelp
@@ -537,7 +538,11 @@ mod tests {
             // `K` (#967) and `V` (the Split screen) are named by the inspector's own lines.
             let hint_only = matches!(
                 b.action,
-                Action::ShowAbilities | Action::DismissNotice | Action::KeepIt | Action::ShowSplit
+                Action::ShowAbilities
+                    | Action::DismissNotice
+                    | Action::ActOnNotice
+                    | Action::KeepIt
+                    | Action::ShowSplit
             );
             let listed = table.iter().any(|e| {
                 (e.help.is_some() || hint_only)

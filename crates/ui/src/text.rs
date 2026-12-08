@@ -57,7 +57,7 @@ fn describe_craft(world: &World, defs: &Defs, unit: &Unit, pos: Pos) -> String {
         "{} idle: {}/{} {} stored",
         def.display_name(world.nation_of(unit)),
         stored,
-        recipe.stock_limit,
+        world.stock_cap(recipe, defs).unwrap_or(recipe.stock_limit),
         defs.item(recipe.output.item).name
     )
 }

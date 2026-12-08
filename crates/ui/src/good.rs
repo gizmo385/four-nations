@@ -7,10 +7,11 @@
 
 use std::collections::BTreeMap;
 
+use fn_sim::bending::{AbilityId, Effect};
 use fn_sim::building::BuildingId;
 use fn_sim::jobs::ItemId;
 
-use crate::planner::{maker, per_machine, standing_rule, yard_rate};
+use crate::planner::{per_machine, standing_rule, yard_rate};
 use crate::rows::{Marks, Row, Tone, wrap};
 use crate::session::Session;
 use crate::state::Screen;
@@ -39,6 +40,8 @@ pub struct FlowLine {
 pub enum WayKind {
     /// Build another of this machine; `Enter` arms the Build tool with it.
     Build(BuildingId),
+    /// Bend it: an ability that turns something into it (Metalbend's ore into metal).
+    Bend(AbilityId),
     /// Buy it from a caravan.
     Caravan,
     /// Send settlers to gather it.
@@ -92,6 +95,29 @@ fn machine_each(session: &Session, id: BuildingId, recipe: &fn_sim::building::Re
     per_machine(session, recipe, rate)
 }
 
+/// Whether this city could ever build `def`: one it can build now, or one behind a tech it may
+/// yet learn, including a teachable tech of another nation (Earth's Smelter, from Fire's
+/// Smelting) once the gate's era shows it. Not the endeavor's gate (#236).
+fn could_build(session: &Session, def: &fn_sim::building::BuildingDef) -> bool {
+    crate::build::available_to_nation(session, def)
+        || (!def.endeavor
+            && def.unlocked_by.is_some_and(|t| {
+                let tech = session.defs.tech(t);
+                tech.borrowed_from(session.world.nation).is_some()
+                    && tech.teaching.is_none()
+                    && tech.visible_when(session.world.united())
+            }))
+}
+
+/// A tech's name for "after ...", saying whose it is if it is borrowed.
+fn tech_label(session: &Session, t: fn_sim::research::TechId) -> String {
+    let tech = session.defs.tech(t);
+    match tech.borrowed_from(session.world.nation) {
+        Some(n) => format!("{} (borrowed from {})", tech.name, n.title()),
+        None => tech.name.clone(),
+    }
+}
+
 /// The screen for `item`.
 pub fn view(session: &Session, item: ItemId) -> GoodView {
     let (world, defs) = (&session.world, &session.defs);
@@ -130,7 +156,7 @@ pub fn view(session: &Session, item: ItemId) -> GoodView {
     let mut ways = Vec::new();
     // Build another machine: every building the nation has or may unlock that makes it.
     for (i, def) in defs.buildings.iter().enumerate() {
-        if !crate::build::available_to_nation(session, def) {
+        if !could_build(session, def) {
             continue;
         }
         let Some(recipe) = def
@@ -151,13 +177,34 @@ pub fn view(session: &Session, item: ItemId) -> GoodView {
             costs.push(rule.to_owned());
         }
         let locked = (!world.is_unlocked(def.unlocked_by))
-            .then(|| def.unlocked_by.map(|t| defs.tech(t).name.clone()))
+            .then(|| def.unlocked_by.map(|t| tech_label(session, t)))
             .flatten();
         ways.push(Way {
             kind: WayKind::Build(id),
             label: format!("Build a {}", def.display_name(nation)),
             adds: format!("{} a minute", rate(machine_each(session, id, recipe))),
             costs: costs.join(", "),
+            locked,
+        });
+    }
+    // Bend it: every ability of this nation that turns something into it.
+    for (i, def) in defs.abilities.iter().enumerate() {
+        let Effect::Smelt { ore, metal, ratio } = &def.effect else { continue };
+        if *metal != item || !def.of_nation(nation) {
+            continue;
+        }
+        let locked = (!world.is_unlocked(def.unlocked_by))
+            .then(|| def.unlocked_by.map(|t| tech_label(session, t)))
+            .flatten();
+        ways.push(Way {
+            kind: WayKind::Bend(AbilityId(i as u16)),
+            label: format!("Bend with {}", def.name),
+            adds: format!("1 for every {ratio} ore, a pile at a time"),
+            costs: format!(
+                "a pile of {} on the ground, {} chi",
+                defs.item(*ore).name.to_lowercase(),
+                def.chi
+            ),
             locked,
         });
     }
@@ -218,15 +265,22 @@ pub fn view(session: &Session, item: ItemId) -> GoodView {
         });
     }
 
-    let made_by: Vec<String> = ways
+    let mut made_by: Vec<String> = ways
         .iter()
         .filter_map(|w| match w.kind {
             WayKind::Build(id) => Some(format!("{}s", defs.building(id).display_name(nation))),
             _ => None,
         })
         .collect();
+    made_by.extend(ways.iter().filter_map(|w| match w.kind {
+        WayKind::Bend(a) => Some(format!("{} bending", defs.ability(a).name)),
+        _ => None,
+    }));
     let source = match (gathered.is_empty(), made_by.is_empty()) {
-        (true, true) => "Nothing here makes it: it only comes by trade.".to_owned(),
+        (true, true) if ways.iter().any(|w| w.kind == WayKind::Caravan) => {
+            "Nothing here makes it: it only comes by trade.".to_owned()
+        }
+        (true, true) => "Nothing here makes it, and no caravan sells it.".to_owned(),
         (false, true) => format!("Gathered from {}.", gathered.join(" and ")),
         (true, false) => format!("Made by {}.", made_by.join(" and ")),
         (false, false) => {
@@ -244,7 +298,12 @@ pub fn view(session: &Session, item: ItemId) -> GoodView {
         .then(|| {
             ways.iter().find_map(|w| match (w.kind, &w.locked) {
                 (WayKind::Build(id), None) => {
-                    let recipe = maker(session, item).map(|m| m.2)?;
+                    let def = defs.building(id);
+                    let recipe = def
+                        .recipe
+                        .iter()
+                        .chain(def.alt_recipes.iter().map(|a| &a.recipe))
+                        .find(|r| r.output.item == item)?;
                     let each = machine_each(session, id, recipe);
                     let n = (gap / each.max(0.01)).ceil().max(1.0) as usize;
                     Some(format!(
@@ -365,6 +424,7 @@ pub fn lines(session: &Session, edit: &GoodEdit, width: usize, marks: &Marks) ->
         let hint = match (w.kind, &w.locked) {
             (WayKind::Build(_), None) => "Enter: place one with the Build tool.",
             (WayKind::Build(_), Some(_)) => "Research it first, then Enter places one.",
+            (WayKind::Bend(_), _) => "Pick it with the Bend tool, then target a pile of ore.",
             (WayKind::Caravan, _) => "Trade for it when that caravan camps (M).",
             (WayKind::Gather, _) => "Mark them with the Harvest tool (H).",
         };
@@ -398,6 +458,24 @@ mod tests {
         let mine = v.ways.iter().find(|w| w.label == "Build a Deep Mine").expect("a Deep Mine");
         assert!(mine.costs.contains("at the rock face"), "{}", mine.costs);
         assert!(v.source.starts_with("Gathered from"), "{}", v.source);
+    }
+
+    /// #1114: Earth's Metal lists the Smelter (Fire's tech, not yet learned) and Metalbend (not
+    /// yet researched), each marked locked, and never claims it only comes by trade.
+    #[test]
+    fn metal_lists_the_smelter_and_metalbend_for_earth() {
+        let s = republic(Nation::Earth);
+        let v = view(&s, s.defs.item_id("metal").unwrap());
+        let smelter = v.ways.iter().find(|w| w.label == "Build a Smelter").expect("a Smelter");
+        assert!(smelter.locked.as_deref().is_some_and(|t| t.starts_with("Smelting")));
+        let bend = v.ways.iter().find(|w| w.label == "Bend with Metalbend").expect("Metalbend");
+        assert!(matches!(bend.kind, WayKind::Bend(_)));
+        assert_eq!(bend.locked.as_deref(), Some("Metalbending"));
+        assert!(v.source.contains("Smelters") && v.source.contains("Metalbend"), "{}", v.source);
+        assert!(!v.source.contains("only comes by trade"), "{}", v.source);
+        // Fire has the Smelter and no bend for it.
+        let v = view(&republic(Nation::Fire), s.defs.item_id("metal").unwrap());
+        assert!(v.ways.iter().all(|w| !matches!(w.kind, WayKind::Bend(_))));
     }
 
     #[test]

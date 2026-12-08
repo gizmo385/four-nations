@@ -89,6 +89,10 @@ pub enum Kind {
     /// Traders (#437, #438): a caravan made camp, found nowhere to, is about to leave or left,
     /// and (log only) a deal or request done.
     Trade,
+    /// A settler went Starving (#1109): one line naming them each time they cross into it, so
+    /// the player (or an agent) knows whom to look at. The People row's "Starving 1" counts
+    /// them but names nobody.
+    Starving,
 }
 
 impl Kind {
@@ -112,6 +116,7 @@ impl Kind {
             // A standing alert: open while the condition holds, not a toast that ages.
             Self::Research => 0.0,
             Self::Trade => 8.0,
+            Self::Starving => 10.0,
         }
     }
 
@@ -132,6 +137,7 @@ impl Kind {
             Self::BendTip => 1,
             Self::Research => 0,
             Self::Trade => 2,
+            Self::Starving => 3,
         }
     }
 }
@@ -207,7 +213,7 @@ impl Kind {
     pub fn urgency(self, failed: bool) -> Urgency {
         match self.category(failed) {
             Category::Alert => match self {
-                Self::Death => Urgency::Life,
+                Self::Death | Self::Starving => Urgency::Life,
                 Self::Stockpile | Self::Season => Urgency::Stores,
                 _ => Urgency::Idle,
             },
@@ -224,9 +230,12 @@ impl Kind {
             Self::Bend if failed => Category::Alert,
             Self::Bend => Category::Bending,
             Self::Tech | Self::Chart => Category::Knowledge,
-            Self::Death | Self::Endeavor | Self::Season | Self::Stockpile | Self::Research => {
-                Category::Alert
-            }
+            Self::Death
+            | Self::Endeavor
+            | Self::Season
+            | Self::Stockpile
+            | Self::Research
+            | Self::Starving => Category::Alert,
             Self::Arrival | Self::Trade => Category::People,
             Self::Agent | Self::BendTip => Category::Work,
         }
@@ -335,6 +344,8 @@ impl Entry {
         match self.kind {
             Kind::Death | Kind::Arrival | Kind::Endeavor | Kind::Tech | Kind::Season => true,
             Kind::Stockpile => true,
+            // A life at stake, with time left to do something about it.
+            Kind::Starving => true,
             Kind::Bend => self.failed,
             // A finished chart is progress the player set going, like a finished bend: worth a
             // toast, not worth cutting an agent's turn short.
@@ -387,6 +398,9 @@ pub struct Alerts {
     trade_warned: Option<u64>,
     /// The corner notices up (#945): view state, off until a frontend that draws them turns it on.
     notices: Notices,
+    /// The settlers Starving as of the last call (#1109): a line is logged for each one newly
+    /// in this set, not every call while they stay so.
+    starving: BTreeSet<UnitId>,
 }
 
 impl Alerts {
@@ -432,6 +446,16 @@ impl Alerts {
         } else {
             self.research_idle = None;
         }
+        // A settler newly Starving (#1109): a standing condition too, one line as each crosses.
+        let starving = starving_settlers(session);
+        for &id in starving.difference(&self.starving) {
+            let Some(unit) = world.unit(id) else { continue };
+            let name = crate::view::unit_view(session, unit).name;
+            let text = describe_starving(&name);
+            let line = Line::new(Kind::Starving, text.clone(), toast_of(&text)).at(unit.pos).of(id);
+            fresh.push(((world.tick, STARVING_ORDER), line));
+        }
+        self.starving = starving;
         // A teaching draft waiting for a pick (#743): open while any is pending.
         self.teaching_waits = world.teaching_offers().first().map(|o| o.tick);
         // A caravan about to leave (#438): its own line, once a visit.
@@ -619,6 +643,7 @@ impl Alerts {
             Kind::Agent,
             Kind::BendTip,
             Kind::Trade,
+            Kind::Starving,
         ] {
             let mut of_kind: Vec<usize> =
                 (0..groups.len()).filter(|&i| groups[i].kind == kind).collect();
@@ -828,6 +853,31 @@ const BEND_TIP_ORDER: u8 = 14;
 const RESEARCH_ORDER: u8 = 15;
 /// Where a caravan's leaving warning sorts among same-tick lines: last.
 const TRADE_ORDER: u8 = 16;
+/// Where a settler going Starving sorts among same-tick lines: after a caravan's warning.
+const STARVING_ORDER: u8 = 17;
+
+/// The settlers whose hunger reads Starving (`view::need_word`'s word for `Status::Bad`), by the
+/// same thresholds as their Hunger meter.
+fn starving_settlers(session: &Session) -> BTreeSet<UnitId> {
+    let needs = &session.defs.needs;
+    let (max, low) = (needs.max(), needs.hunger.low);
+    session
+        .world
+        .units
+        .iter()
+        .filter(|u| !u.is_beast())
+        .filter(|u| {
+            crate::view::need_status(u.needs.hunger / max, low / max) == crate::view::Status::Bad
+        })
+        .map(|u| u.id)
+        .collect()
+}
+
+/// The line for a settler going Starving: "Tsomo is starving".
+fn describe_starving(name: &str) -> String {
+    format!("{name} is starving")
+}
+
 /// How long before a caravan leaves its warning comes (#438): two minutes.
 const TRADE_WARNING_TICKS: u64 = 2 * 60 * TICKS_PER_SECOND as u64;
 
@@ -1656,6 +1706,33 @@ mod tests {
         let old = Death { pos: None, ..dead };
         let line = line_for(&s, &Event::Death(old)).unwrap();
         assert_eq!(line.place, None);
+    }
+
+    /// #1109: a settler going Starving gets a line that names them and follows them, once each
+    /// time they cross into it, worth stopping an agent's turn for.
+    #[test]
+    fn a_starving_settler_is_named_once_each_time() {
+        let mut s = Session::new(7, Nation::Earth, 48, 32);
+        let mut alerts = Alerts::default();
+        alerts.update(&s, 0.0);
+        let (id, name) = (s.world.units[1].id, s.world.units[1].name.clone());
+        s.world.units[1].needs.hunger = 0.0;
+        alerts.update(&s, 0.0);
+        let lines: Vec<&Entry> =
+            alerts.history().iter().filter(|e| e.kind == Kind::Starving).collect();
+        assert_eq!(lines.len(), 1);
+        assert_eq!(lines[0].text, format!("{name} is starving"));
+        assert_eq!(lines[0].unit, Some(id));
+        assert!(lines[0].worth_stopping());
+        assert_eq!(Kind::Starving.urgency(false), Urgency::Life);
+        alerts.update(&s, 0.0);
+        let count = |a: &Alerts| a.history().iter().filter(|e| e.kind == Kind::Starving).count();
+        assert_eq!(count(&alerts), 1, "not again while it lasts");
+        s.world.units[1].needs.hunger = 100.0;
+        alerts.update(&s, 0.0);
+        s.world.units[1].needs.hunger = 0.0;
+        alerts.update(&s, 0.0);
+        assert_eq!(count(&alerts), 2, "again once it comes back");
     }
 
     /// A vial of spirit water saving a settler (#739) names them, toasts, and follows them.

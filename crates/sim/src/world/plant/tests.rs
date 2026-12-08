@@ -42,24 +42,52 @@ fn two_big_works_brown_out_a_lightning_station_and_one_taken_off_ends_it() {
 }
 
 #[test]
-fn a_lightning_plant_takes_fire_notables_as_crew_and_each_adds_capacity() {
+fn a_lightning_plant_takes_fire_crew_notables_first_and_each_adds_capacity() {
     let defs = Defs::bundled();
     let spawns = [at(20, 12), at(21, 12), at(22, 12)];
     let mut w = World::with_map(1, field(40, 20), Nation::Fire, &spawns, &defs);
     put(&mut w, &defs, "lightning_plant", at(2, 2));
     w.research.grant(defs.tech_id("lightning_plants").unwrap());
-    let base = w.yard_loads(&defs)[&at(2, 2)];
-    assert_eq!((base.capacity, base.crew), (Some(4), (0, 4)));
     let ids: Vec<UnitId> = w.units.iter().filter(|u| u.is_settler()).map(|u| u.id).collect();
     assert!(ids.len() >= 3, "a start has a few settlers");
+    let base = w.yard_loads(&defs)[&at(2, 2)];
+    let n = ids.len().min(4) as u32;
+    assert_eq!((base.capacity, base.crew), (Some(4 + 3 * n), (n, 4)), "settlers crew it (#1113)");
     for u in w.units.iter_mut().filter(|u| ids[..3].contains(&u.id)) {
         u.standing.tier = Tier::Notable;
     }
-    // A Water Notable can't crew Fire's plant.
+    // A Water Notable can't crew Fire's plant; the Fire Notables are dealt posts first.
     w.units.iter_mut().find(|u| u.id == ids[2]).unwrap().nation = Some(Nation::Water);
-    assert_eq!(w.crews(&defs)[&at(2, 2)], ids[..2].to_vec());
-    let crewed = w.yard_loads(&defs)[&at(2, 2)];
-    assert_eq!((crewed.capacity, crewed.crew), (Some(10), (2, 4)));
+    let crew = &w.crews(&defs)[&at(2, 2)];
+    assert_eq!(crew[..2], ids[..2]);
+    assert!(!crew.contains(&ids[2]));
+}
+
+/// #1113: a city with no Notables crews a Lightning Plant and a Hydro Mill with ordinary
+/// settlers, so power doesn't wait on goods that wait on power; Notables take posts first.
+#[test]
+fn settlers_crew_the_plants_and_notables_are_dealt_a_post_first() {
+    let defs = Defs::bundled();
+    let spawns = [at(20, 12), at(21, 12), at(22, 12)];
+    let mut w = World::with_map(1, field(40, 20), Nation::Fire, &spawns, &defs);
+    put(&mut w, &defs, "lightning_plant", at(2, 2));
+    w.research.grant(defs.tech_id("lightning_plants").unwrap());
+    let ids: Vec<UnitId> = w.units.iter().filter(|u| u.is_settler()).map(|u| u.id).collect();
+    assert!(ids.len() >= 3);
+    assert!(w.units.iter().all(|u| u.standing.tier != Tier::Notable), "no Notables");
+    let load = w.yard_loads(&defs)[&at(2, 2)];
+    assert_eq!(load.crew, (ids.len() as u32, 4));
+    assert_eq!(load.capacity, Some(4 + 3 * ids.len() as u32), "crewed, producing more power");
+
+    let last = *ids.last().unwrap();
+    w.units.iter_mut().find(|u| u.id == last).unwrap().standing.tier = Tier::Notable;
+    assert_eq!(w.crews(&defs)[&at(2, 2)][0], last, "the Notable is dealt first");
+
+    let mut w = World::with_map(1, field(40, 20), Nation::Water, &spawns, &defs);
+    put(&mut w, &defs, "hydro_mill", at(2, 2));
+    w.research.grant(defs.tech_id("hydro_mills").unwrap());
+    let n = w.units.iter().filter(|u| u.is_settler()).count() as u32;
+    assert_eq!(w.yard_loads(&defs)[&at(2, 2)].crew, (n.min(2), 2));
 }
 
 #[test]

@@ -66,7 +66,7 @@ fn caravan_game() -> App {
     app
 }
 
-/// A tech notice: the accent edge, "Enter · T research".
+/// A tech notice: the accent edge, "Ins · T research".
 fn tech(app: &mut App, tick: u64, name: &str) {
     app.ui.alerts.notices_mut().push(
         (Kind::Tech, tick),
@@ -107,7 +107,7 @@ fn a_caravan_is_a_box_in_the_corner_with_its_keys() {
     golden("notice_caravan", &text);
     assert!(text.contains("Fire Nation traders"), "{text}");
     assert!(text.contains("made camp"), "{text}");
-    assert!(text.contains("Enter jump · M trade · Del ✕"), "{text}");
+    assert!(text.contains("Ins jump · M trade · Del ✕"), "{text}");
     // The edge wears the warning colour, the box is flush with the map's right side but one.
     let map = map(&buf);
     let p = palette(&app, false);
@@ -122,7 +122,7 @@ fn the_ascii_frame_is_ascii() {
     let buf = frame(&mut app, SIZE, true);
     let text = corner(&buf, 0..5);
     assert!(text.is_ascii(), "{text}");
-    assert!(text.contains("Enter jump - M trade - Del x"), "{text}");
+    assert!(text.contains("Ins jump - M trade - Del x"), "{text}");
 }
 
 #[test]
@@ -139,7 +139,7 @@ fn two_boxes_then_a_more_line_newest_on_top() {
     let rows: Vec<&str> = text.lines().collect();
     assert!(rows[1].contains("Research done: Pottery"), "newest on top\n{text}");
     assert!(rows[5].contains("Research done: Fire Making"), "{text}");
-    assert!(rows[2].contains("Enter · T research · Del ✕"), "{text}");
+    assert!(rows[2].contains("Ins · T research · Del ✕"), "{text}");
     assert_eq!(rows[8].trim(), "+2 more · Del dismiss", "{text}");
     assert_eq!(MAX_BOXES, 2);
 }
@@ -158,11 +158,13 @@ fn del_takes_the_top_one_down_and_the_next_comes_up() {
 }
 
 #[test]
-fn enter_runs_the_first_action_and_takes_the_notice_down() {
+fn ins_runs_the_first_action_and_takes_the_notice_down() {
     let mut app = caravan_game();
     let camp = app.session.world.caravan().unwrap().camp;
     app.ui.go_to(Pos::new(0, 0));
     app.play(&keys::parse("<enter>").unwrap());
+    assert!(app.ui.alerts.notices().any(), "Enter is the map's, not the notice's (#1111)");
+    app.play(&keys::parse("<ins>").unwrap());
     assert!(!app.ui.alerts.notices().any(), "done with");
     assert_eq!(app.ui.cursor, camp, "the map is on the camp");
 }

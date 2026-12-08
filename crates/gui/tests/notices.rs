@@ -68,7 +68,7 @@ fn a_caravan_notice_appears_and_its_button_jumps_the_camera_and_dismisses_it() {
     let mut h = harness(&mut app);
     h.get_by_label("Jump to caravan").click();
     h.run_steps(3);
-    // Acting on it is done with it (playtest, 2026-11-18), as `Enter` on the top notice is.
+    // Acting on it is done with it (playtest, 2026-11-18), as `Ins` on the top notice is.
     assert!(h.query_by_label("◆ Fire Nation traders").is_none(), "the button dismissed it");
     drop(h);
     let after = app.frame().camera().expect("the map has a camera").centre;
@@ -160,16 +160,16 @@ fn the_rest_wait_behind_a_more_row_that_dismisses_all() {
     assert!(!state(&app).ui.alerts.notices().any());
 }
 
-/// In Select mode `Enter` runs the top notice's first action and `Del` dismisses the top one.
+/// In Select mode `Ins` runs the top notice's first action and `Del` dismisses the top one.
 #[test]
-fn enter_runs_the_top_notices_first_action_and_del_dismisses_it() {
+fn ins_runs_the_top_notices_first_action_and_del_dismisses_it() {
     let mut app = GuiApp::with_shell(caravan_game());
     let camp = state(&app).session.world.caravan().expect("camped").camp;
     let mut h = harness(&mut app);
-    h.key_press(egui::Key::Enter);
+    h.key_press(egui::Key::Insert);
     h.run_steps(3);
     drop(h);
-    assert_eq!(state(&app).ui.cursor, camp, "Enter jumped to the caravan");
+    assert_eq!(state(&app).ui.cursor, camp, "Ins jumped to the caravan");
     assert!(!state(&app).ui.alerts.notices().any(), "and the notice is done with");
 
     let mut shell = caravan_game();

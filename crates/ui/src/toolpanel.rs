@@ -499,7 +499,7 @@ mod tests {
     fn sow_counts_the_empty_plots() {
         let mut s = scene();
         let report = agree(&mut s, order(Tool::Sow, None));
-        assert_eq!(report.counts[0].preview(), "2 plots to sow");
+        assert_eq!(report.counts[0].preview(), "2 plots to sow once");
         assert_eq!(report.summary(), "Marked 2 plots.");
         let again = agree(&mut s, order(Tool::Sow, None));
         assert!(!again.done());

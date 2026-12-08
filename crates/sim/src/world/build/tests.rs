@@ -682,7 +682,9 @@ fn a_door_may_not_land_inside_a_solid_site() {
 /// column (a north-south wall) and sit with water right below them.
 #[test]
 fn a_building_nobody_enters_has_no_door_to_keep_clear() {
-    let rows = ["......", "......", "......", "~~....", "......"];
+    // The ground west of the wall keeps its way out south, past the water's west end, so the
+    // wall shuts nothing off (#1109).
+    let rows = ["......", "......", "......", ".~....", "......"];
     let (mut w, mut defs) = setup(&rows, &[at(5, 4)]);
     let id = defs.building_id("bed").unwrap();
     let wall = &mut defs.buildings[id.0 as usize];
@@ -1064,9 +1066,31 @@ fn corridor_with_a_hall() -> (World, Defs, BuildingId) {
     w.start = Some(at(1, 1));
     w.units[1].claim_retry_at = u64::MAX;
     w.units[1].idle_until = u64::MAX;
-    w.designate_build(at(4, 1), hall, &defs).unwrap();
+    force_site(&mut w, at(4, 1), hall, &defs);
     nearly_done(&mut w, &defs, at(4, 1));
     (w, defs, hall)
+}
+
+/// A site `check_build` would refuse, for the rescue in `raise` to be tested on: since #1109 a
+/// solid building that would split the ground the stores are on can't be placed, but ground
+/// can still close round one after it was (a vine, a grown tree, another site's pocket).
+fn force_site(w: &mut World, anchor: Pos, building: BuildingId, defs: &Defs) {
+    let def = defs.building(building);
+    let (fw, fh) = def.footprint;
+    w.sites.insert(
+        anchor,
+        Site {
+            building,
+            delivered: vec![0; def.cost.len()],
+            stand_in_delivered: vec![0; def.cost.len()],
+            stand_in_items: Vec::new(),
+            progress: 0.0,
+            size: [fw, fh],
+            link: None,
+            free: false,
+        },
+    );
+    w.add_job(JobKind::Build { pos: anchor });
 }
 
 /// #583: a settler in a pocket whose only way out is the site, when the building finishes, is
@@ -1107,7 +1131,7 @@ fn a_settler_already_sealed_in_is_left_to_the_detector() {
     w.units[1].claim_retry_at = u64::MAX;
     w.units[1].idle_until = u64::MAX;
     assert!(w.walled_in(UnitId(1)), "closed in by mountain from the start");
-    w.designate_build(at(4, 1), hall, &defs).unwrap();
+    force_site(&mut w, at(4, 1), hall, &defs);
     nearly_done(&mut w, &defs, at(4, 1));
     run_until(&mut w, &defs, 4000, |w| w.building_at(at(4, 1)).is_some());
     assert_eq!(w.units[1].pos, at(1, 4));
@@ -1211,10 +1235,142 @@ fn a_pocket_with_water_but_no_stores_still_counts_as_shut_in() {
     w.zones.insert(at(1, 2));
     w.units[1].claim_retry_at = u64::MAX;
     w.units[1].idle_until = u64::MAX;
-    w.designate_build(at(4, 1), hall, &defs).unwrap();
+    force_site(&mut w, at(4, 1), hall, &defs);
     nearly_done(&mut w, &defs, at(4, 1));
     run_until(&mut w, &defs, 4000, |w| w.building_at(at(4, 1)).is_some());
     let reach = w.reach(UnitId(1)).unwrap();
     assert!(reach.anchor && reach.stockpile == Some(true), "moved to the stores' side");
     assert!(w.units[1].pos.x <= 3, "{:?}", w.units[1].pos);
+}
+
+/// #1110: a brick fetched for the stone entry used to land on the full brick entry, so sites
+/// swallowed far more brick than they cost and never asked for the rest (Steel).
+#[test]
+fn delivery_never_exceeds_cost_and_a_later_entry_still_gets_its_material() {
+    let units: Vec<Pos> = (0..6).map(|i| at(1 + i % 3, 1 + i / 3)).collect();
+    let (mut w, defs) = setup_as(Nation::Fire, &GRID, &units);
+    let brick = defs.item_id("brick").unwrap();
+    let stone = defs.item_id("stone").unwrap();
+    let steel = defs.item_id("steel").unwrap();
+    let joinery = defs.building_id("ember_joinery").unwrap();
+    let cost = defs.building(joinery).cost.clone();
+    if let Some(tech) = defs.building(joinery).unlocked_by {
+        w.grant_tech(tech);
+    }
+    w.designate_stockpile(at(0, 0)).unwrap();
+    w.designate_stockpile(at(0, 1)).unwrap();
+    w.designate_stockpile(at(0, 2)).unwrap();
+    w.stored.insert(at(0, 0), Stack { item: brick, count: 200 });
+    w.stored.insert(at(0, 1), Stack { item: stone, count: 2 });
+    w.stored.insert(at(0, 2), Stack { item: steel, count: 11 });
+    let job = w.designate_build(at(5, 1), joinery, &defs).unwrap();
+    for _ in 0..12000 {
+        if w.job(job).is_none() {
+            break;
+        }
+        w.tick(&defs);
+        if let Some((_, delivered, _)) = w.build_site(at(5, 1)) {
+            for (c, &d) in cost.iter().zip(delivered) {
+                assert!(d <= c.count, "{:?} delivered {d} of {}", c.item, c.count);
+            }
+        }
+    }
+    assert_eq!(w.building_at(at(5, 1)), Some(joinery));
+    assert_eq!(w.stored_total(steel), 9, "exactly its 2 steel was taken");
+    let used = (200 - w.stored_total(brick)) + (2 - w.stored_total(stone));
+    assert_eq!(used, 10 + 8, "10 brick, and 8 brick or stone for the stone");
+}
+
+/// A solid 1x1 nobody enters (so it has no door to keep clear), like a wall segment.
+fn solid_1x1(defs: &mut Defs) -> BuildingId {
+    let id = defs.building_id("bed").unwrap();
+    let def = &mut defs.buildings[id.0 as usize];
+    def.bed = None;
+    def.passable = false;
+    def.capacity = 0;
+    id
+}
+
+/// #1109 (`fable-earth-full`: a Tea Works and a Steelworks closed a neck and a river crossing,
+/// and Bai starved with 660 food stored): a solid building across a one-tile neck would cut the
+/// ground past it off from the stockpile, so `check_build` refuses it, naming the nearest tile
+/// it would shut off. The same building on open ground, or on the neck with stores on both
+/// sides, is fine; a walkable one never splits anything.
+#[test]
+fn a_building_across_a_one_tile_neck_is_refused() {
+    let rows = ["....^....", "....^....", ".........", "....^....", "....^...."];
+    let (mut w, mut defs) = setup(&rows, &[at(0, 2)]);
+    let wall = solid_1x1(&mut defs);
+    w.start = Some(at(1, 2));
+    w.designate_stockpile(at(0, 0)).unwrap();
+    let refused = w.check_build(at(4, 2), wall, &defs);
+    assert_eq!(refused, Err(BuildError::CannotBuild { at: at(5, 1), why: Blocker::CutsOff }));
+    let Err(BuildError::CannotBuild { why, .. }) = refused else { unreachable!() };
+    assert_eq!(why.to_string(), "would cut ground off from the stores");
+    assert!(w.designate_build(at(4, 2), wall, &defs).is_err(), "designating is refused too");
+    assert_eq!(w.check_build(at(2, 2), wall, &defs), Ok(()), "open ground splits nothing");
+
+    let mut walkable = defs.clone();
+    walkable.buildings[wall.0 as usize].passable = true;
+    assert_eq!(w.check_build(at(4, 2), wall, &walkable), Ok(()), "a walkable one cuts nothing");
+}
+
+/// #1109 (`fable-air-republic`: Tsomo starved in two tiles a Tea Works closed behind a fruit
+/// tree, the door of the Steelworks she crafted at among them): a building that would leave a
+/// pocket beside it, however small, is refused too, even with nobody in it today.
+#[test]
+fn a_building_that_would_leave_a_pocket_behind_a_tree_is_refused() {
+    // A notch two tiles deep in the mountain, its mouth at (3, 2), a fruit tree beside it.
+    let rows = ["^^^^^^^", "^^^.^^^", "^^Y.^^^", ".......", "......."];
+    let (mut w, mut defs) = setup(&rows, &[at(0, 4)]);
+    let wall = solid_1x1(&mut defs);
+    w.start = Some(at(1, 4));
+    w.designate_stockpile(at(0, 3)).unwrap();
+    // On (3, 3) it closes the notch's mouth, and the tree its only other way out.
+    assert_eq!(
+        w.check_build(at(3, 3), wall, &defs),
+        Err(BuildError::CannotBuild { at: at(3, 2), why: Blocker::CutsOff })
+    );
+    // With the tree gone, the notch still has a way out round the west of the wall.
+    w.map[at(2, 2)].resource = None;
+    w.map_changed();
+    assert_eq!(w.check_build(at(3, 3), wall, &defs), Ok(()));
+}
+
+/// #1109: a route planned across a solid site is never walked once the building stands on it
+/// (`fable-air-republic`, `opus-fire-full`: two settlers walked on over a just-finished Tea Works
+/// and Workshop, into the pocket beyond it that `raise`'s rescue had already looked at, and
+/// starved there). The walker stops at the wall and plans again.
+#[test]
+fn a_route_across_a_site_that_finishes_is_never_walked_into_the_wall() {
+    let (mut w, mut defs) = setup(&GRID, &[at(1, 2)]);
+    let hall = hall_2x2(&mut defs);
+    w.designate_build(at(4, 1), hall, &defs).unwrap();
+    let path = crate::path::find(&w.map, at(1, 2), at(7, 2), &w.rules).expect("open ground");
+    assert!(path.contains(&at(4, 2)), "straight across the site: {path:?}");
+    w.units[0].route = Some(route_from(path));
+    w.complete_site(at(4, 1), &defs);
+    let foot = Footprint::new(at(4, 1), 2, 2);
+    for _ in 0..200 {
+        w.walk(0, &defs);
+        assert!(!foot.contains(w.units[0].pos), "walked onto the hall at {:?}", w.units[0].pos);
+    }
+    assert_eq!(w.units[0].pos, at(3, 2), "stopped at the wall");
+    assert_eq!(w.units[0].route, None, "the route was dropped, to be planned again");
+}
+
+/// #1109: a settler standing on a solid site when it finishes steps off it; when the nearest
+/// tile off it is in the pocket the building closes, the rescue carries them on to the stores'
+/// side.
+#[test]
+fn a_settler_on_the_footprint_stepped_into_a_new_pocket_is_moved_out() {
+    let (mut w, defs, hall) = corridor_with_a_hall();
+    w.zones.insert(at(1, 2));
+    // Unit 1 stands on the hall's east column, beside the dead end.
+    w.units[1].pos = at(5, 1);
+    w.units[1].route = None;
+    run_until(&mut w, &defs, 4000, |w| w.building_at(at(4, 1)).is_some());
+    assert_eq!(w.building_at(at(4, 1)), Some(hall));
+    assert!(w.units[1].pos.x <= 3, "on the stores' side: {:?}", w.units[1].pos);
+    assert!(w.reach(UnitId(1)).unwrap().stockpile == Some(true));
 }

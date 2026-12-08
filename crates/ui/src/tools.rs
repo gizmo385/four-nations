@@ -250,7 +250,9 @@ impl Tool {
                 None => "Bend the nation's ability inside the rectangle.".to_owned(),
             },
             Self::Build => "Place the chosen building as often as the rectangle holds it.".into(),
-            Self::Sow => "Sow the empty farm plots inside the rectangle.".to_owned(),
+            Self::Sow => "Sow the empty farm plots inside the rectangle, once. A plot that \
+                          re-sows itself is a standing order: Harvest with O (Calendar)."
+                .to_owned(),
             Self::Gate => format!("Place {} at the cursor.", session.defs.endeavor.name),
         }
     }
@@ -763,7 +765,7 @@ fn run_order(session: &mut Session, order: Order, reach: bool) -> Report {
                             first += clears;
                             bump(&mut counts, "site", "sites", "to build");
                         }
-                        Tool::Sow => bump(&mut counts, "plot", "plots", "to sow"),
+                        Tool::Sow => bump(&mut counts, "plot", "plots", "to sow once"),
                         Tool::Select | Tool::Gate => {}
                     }
                     if reach

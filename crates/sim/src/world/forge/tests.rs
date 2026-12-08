@@ -836,3 +836,56 @@ fn output_skips_a_pocket_the_door_cannot_reach() {
     w.place_ground(at(3, 3), Stack { item: metal, count: 1 });
     assert!(w.ground.contains_key(&at(2, 2)));
 }
+
+/// A cap never sits below open demand (#1112): a Workshop idle at its 6 Tools keeps making them
+/// once an unfinished build site still needs more than that.
+#[test]
+fn a_workshop_keeps_making_tools_past_its_limit_while_a_site_needs_more() {
+    let (mut w, defs) = setup(&grid(), &[at(1, 1)]);
+    let workshop = defs.building_id("workshop").unwrap();
+    let recipe = defs.building(workshop).recipe.clone().unwrap();
+    let tool = recipe.output.item;
+    assert_eq!(tool, defs.item_id("tool").unwrap());
+    place_building(&mut w, &defs, workshop, at(4, 4));
+    w.designate_stockpile(at(0, 0)).unwrap();
+    w.stored.insert(at(0, 0), Stack { item: tool, count: recipe.stock_limit });
+    assert!(w.craft_idle(at(4, 4), &defs), "idle at the limit with nothing needing more");
+    assert_eq!(w.stock_cap(&recipe, &defs), Some(recipe.stock_limit));
+
+    // A building whose cost asks 8 Tools, as an open site (the shipped costs top out lower; the
+    // 8 come from Mechanisms and Airships bills in play).
+    let need = 8;
+    let big = defs
+        .buildings
+        .iter()
+        .position(|d| d.cost.iter().any(|c| c.item == tool))
+        .map(|i| BuildingId(i as u16))
+        .expect("a building costs tools");
+    let mut defs = defs;
+    for c in defs.buildings[big.0 as usize].cost.iter_mut().filter(|c| c.item == tool) {
+        c.count = need;
+    }
+    if let Some(tech) = defs.building(big).unlocked_by {
+        w.grant_tech(tech);
+    }
+    w.designate_build(at(8, 8), big, &defs).unwrap();
+    assert_eq!(w.site_demand(tool, &defs), need);
+    assert_eq!(w.stock_cap(&recipe, &defs), Some(need));
+    assert!(!w.craft_idle(at(4, 4), &defs), "the site needs more, so the Workshop goes on");
+}
+
+/// The Tool workshop never waits for a tool to make Tools (#1112): worn out at 0 Tools, it
+/// would wait on itself for good.
+#[test]
+fn a_worn_tool_workshop_never_waits_for_a_tool() {
+    let (mut w, mut defs) = setup(&grid(), &[at(1, 1)]);
+    defs.jobs.tend_every = 1;
+    let workshop = defs.building_id("workshop").unwrap();
+    place_building(&mut w, &defs, workshop, at(4, 4));
+    w.anchored_mut(at(4, 4)).unwrap().wear = 5;
+    assert!(!w.needs_tending(at(4, 4), &defs));
+    let smelter = defs.building_id("smelter").unwrap();
+    place_building(&mut w, &defs, smelter, at(7, 7));
+    w.anchored_mut(at(7, 7)).unwrap().wear = 5;
+    assert!(w.needs_tending(at(7, 7), &defs), "other machines still do");
+}

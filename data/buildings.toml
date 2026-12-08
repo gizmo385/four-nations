@@ -1698,9 +1698,10 @@ count = 1
 
 # --- #1030 (factory endgame F4: power with a load, big works) ---
 # Plants (docs/design/factory-endgame.md, "Layer 4"): power sources whose yard (the unlocking
-# tech's `automate` upgrade) has a capacity in draw. A crewed plant's Notables add to it.
+# tech's `automate` upgrade) has a capacity in draw. A crewed plant's crew add to it.
 #
-# Fire's Lightning Plant: Republic City's power station. Big, and crewed by Fire Notables.
+# Fire's Lightning Plant: Republic City's power station. Big, and crewed by anyone, Notables
+# first (#1113).
 [[building]]
 id = "lightning_plant"
 name = "Lightning Plant"
@@ -1740,7 +1741,7 @@ count = 8
 item = "steel"
 count = 1
 
-# Water's Hydro Mill: steady, on the bank, with a small crew of Water Notables.
+# Water's Hydro Mill: steady, on the bank, with a small crew of anyone, Notables first (#1113).
 [[building]]
 id = "hydro_mill"
 name = "Hydro Mill"

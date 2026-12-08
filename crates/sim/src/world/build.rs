@@ -104,6 +104,10 @@ pub enum Blocker {
     /// A footprint tile isn't on one of `BuildingDef::on_biomes` (#740). Carries the first of
     /// them, which the client names: "must stand on desert".
     OnBiome(crate::defs::BiomeId),
+    /// A solid building there would split the walkable ground the stockpiles are on: some
+    /// ground that can reach a stockpile (or the settlement's heart) today couldn't once it
+    /// stands (#1109, `World::split_blocker`). The position is the nearest such tile.
+    CutsOff,
 }
 
 impl std::fmt::Display for Blocker {
@@ -120,6 +124,7 @@ impl std::fmt::Display for Blocker {
             Self::NearStores(far) => write!(f, "must be {far} tiles from any stockpile"),
             Self::OnlyOne => f.write_str("only one"),
             Self::OnBiome(_) => f.write_str("must stand on another biome"),
+            Self::CutsOff => f.write_str("would cut ground off from the stores"),
         }
     }
 }
@@ -340,7 +345,7 @@ impl World {
 
     /// Drops what unit `i` was doing about getting somewhere, after it was moved off the tile it
     /// was planning from.
-    fn replan_after_move(&mut self, i: usize) {
+    pub(super) fn replan_after_move(&mut self, i: usize) {
         // A need task lives on this route (`walk` only reports arriving on one), and where
         // it was going to be met -- the tile beside the water, the food, the bed -- is
         // under the building or no longer where the unit stands. Dropping only the route
@@ -383,7 +388,9 @@ impl World {
     /// shut in is left where it is: if no such tile exists at all there is nowhere to put it.
     ///
     /// The building still goes up: refusing it would mean a unit's wandering decides what the
-    /// player may build.
+    /// player may build. Since #1109 `check_build` refuses a building that would shut ground
+    /// off from the stores at all (`split_blocker`), so this is for what that can't foresee: a
+    /// site placed before the ground round it closed some other way.
     fn free_walled_in(&mut self, free: &[UnitId]) {
         let open = self.open_regions();
         let regions = self.regions.clone().expect("just computed");
@@ -400,6 +407,9 @@ impl World {
                 .map(|(p, _)| p)
                 .min_by_key(|p| (p.chebyshev(from), p.y, p.x));
             if let Some(to) = to {
+                // One studying or crafting inside a building whose door was shut in comes out
+                // first, so it isn't left inside a building it no longer stands at.
+                self.leave_building(i);
                 self.units[i].pos = to;
                 self.replan_after_move(i);
             }
@@ -484,6 +494,111 @@ impl World {
             .or_else(|| self.beside_blocker(foot, def))
             .or_else(|| self.far_blocker(foot, def))
             .or_else(|| self.landmark_blocker(anchor, def, defs))
+            .or_else(|| self.split_blocker(foot, def, defs))
+    }
+
+    /// Why a solid building on `foot` would shut ground off from the stores, if it would (#1109):
+    /// the nearest tile outside it that can reach a stockpile or the settlement's heart today,
+    /// with every pending solid site counted as standing (`map_with_pending_walls`), but not
+    /// once `foot` is solid too. `None` for a walkable building.
+    ///
+    /// `would_strand` asks the same of the opening's own sites; a player's went unchecked, and
+    /// settlers starved with food in stores in the pockets they left (`fable-air-republic`: a
+    /// Tea Works shut a Steelworks' door and two tiles beside it off behind a fruit tree, and
+    /// its crafter walked in; `fable-earth-full`: a Tea Works and a Steelworks closed a neck and
+    /// a river crossing). The rescue in `raise` still moves whoever is caught by what this can't
+    /// foresee.
+    ///
+    /// Open ground answers from `foot`'s ring alone, as `ring_stays_joined` does for one tile:
+    /// if its walkable tiles form one unbroken run round it, nothing that went through `foot`
+    /// is cut off. Only a footprint wedged against something in two places pays for the two
+    /// region labellings.
+    fn split_blocker(
+        &self,
+        foot: Footprint,
+        def: &BuildingDef,
+        defs: &Defs,
+    ) -> Option<(Pos, Blocker)> {
+        if def.passable || self.ring_runs(foot, defs) <= 1 {
+            return None;
+        }
+        let before_map = self.map_with_pending_walls(defs);
+        let mut after_map = before_map.clone();
+        for p in foot.tiles() {
+            if let Some(tile) = after_map.get_mut(p) {
+                tile.building = Some(TileBuilding::wall(false));
+            }
+        }
+        let anchor = self.settlement_anchor();
+        let stores = |map: &TileMap| {
+            let regions = Regions::compute(map, &self.rules);
+            let open: std::collections::BTreeSet<_> = self
+                .map
+                .iter()
+                .filter(|&(p, _)| p.chebyshev(anchor) <= 1 || self.zones.contains(&p))
+                .filter_map(|(p, _)| regions.region(p))
+                .collect();
+            (regions, open)
+        };
+        let (before, open_before) = stores(&before_map);
+        let (after, open_after) = stores(&after_map);
+        let reaches = |regions: &Regions, open: &std::collections::BTreeSet<_>, p: Pos| {
+            regions.region(p).is_some_and(|r| open.contains(&r))
+        };
+        self.map
+            .iter()
+            .map(|(p, _)| p)
+            .filter(|&p| {
+                !foot.contains(p)
+                    && reaches(&before, &open_before, p)
+                    && !reaches(&after, &open_after, p)
+            })
+            .min_by_key(|&p| (foot.distance(p), p.y, p.x))
+            .map(|p| (p, Blocker::CutsOff))
+    }
+
+    /// How many separate runs of walkable ground touch `foot` from outside, going round its
+    /// ring: a pending solid site counts as a wall. Runs are joined by orthogonal steps along
+    /// the ring; a run of only a corner tile doesn't count, since without corner-cutting a unit
+    /// can't step from it onto `foot` anyway.
+    fn ring_runs(&self, foot: Footprint, defs: &Defs) -> usize {
+        let Pos { x, y } = foot.anchor;
+        let (w, h) = (i32::from(foot.w), i32::from(foot.h));
+        // Clockwise from the top-left corner: top edge, right edge, bottom edge, left edge.
+        let mut ring: Vec<(Pos, bool)> = Vec::new();
+        for dx in -1..w {
+            ring.push((Pos::new(x + dx, y - 1), dx == -1));
+        }
+        for dy in -1..h {
+            ring.push((Pos::new(x + w, y + dy), dy == -1));
+        }
+        for dx in (0..=w).rev() {
+            ring.push((Pos::new(x + dx, y + h), dx == w));
+        }
+        for dy in (0..=h).rev() {
+            ring.push((Pos::new(x - 1, y + dy), dy == h));
+        }
+        let open: Vec<bool> = ring
+            .iter()
+            .map(|&(p, _)| {
+                self.map.get(p).is_some_and(|t| self.rules.passable(t))
+                    && !self.site_at(p).is_some_and(|(_, s)| !defs.building(s.building).passable)
+            })
+            .collect();
+        let n = ring.len();
+        let Some(start) = (0..n).find(|&i| !open[i]) else { return 1 };
+        let (mut runs, mut in_run, mut edge) = (0, false, false);
+        for k in 1..=n {
+            let i = (start + k) % n;
+            if open[i] {
+                in_run = true;
+                edge |= !ring[i].1;
+            } else {
+                runs += usize::from(in_run && edge);
+                (in_run, edge) = (false, false);
+            }
+        }
+        runs
     }
 
     /// The first footprint tile (row-major) off every one of `def.on_biomes` (#740), with the
@@ -905,6 +1020,24 @@ impl World {
             .find_map(|(idx, (c, &d))| (d < c.count).then_some((idx, c.item, c.count - d)))
     }
 
+    /// How much of `item` unfinished build sites still need delivered, in all (#1112): the
+    /// remaining count of each cost entry naming it, over every paid site.
+    pub fn site_demand(&self, item: ItemId, defs: &Defs) -> u32 {
+        self.sites
+            .values()
+            .filter(|s| !s.free)
+            .map(|s| {
+                defs.building(s.building)
+                    .cost
+                    .iter()
+                    .zip(&s.delivered)
+                    .filter(|(c, _)| c.item == item)
+                    .map(|(c, &d)| c.count.saturating_sub(d))
+                    .sum::<u32>()
+            })
+            .sum()
+    }
+
     /// Whether any stockpile tile or ground stack holds `item` at all, reachability aside: the
     /// cheap half of `nearest_source`, checked before paying for a flood. A build job stuck on
     /// an item nothing in the world has yet (for example a bed with no wood anywhere) would
@@ -1084,13 +1217,32 @@ impl World {
         let Some(site) = self.sites.get(&pos) else { return };
         let cost = &defs.building(site.building).cost;
         let stands_for = self.stands_for(stack.item, defs);
-        let Some(idx) = cost
-            .iter()
-            .position(|c| c.item == stack.item)
-            .or_else(|| cost.iter().position(|c| stands_for == Some(c.item)))
+        // The entry that is still short wins: a direct match first, then one the item stands in
+        // for. Matching only the first entry by item would pour a brick fetched for the stone
+        // entry into a full brick entry, over-delivering it and starving the rest (#1110).
+        let short = |idx: usize| site.delivered.get(idx).copied().unwrap_or(0) < cost[idx].count;
+        let Some(idx) = (cost.iter().enumerate())
+            .find(|&(i, c)| c.item == stack.item && short(i))
+            .or_else(|| {
+                (cost.iter().enumerate()).find(|&(i, c)| stands_for == Some(c.item) && short(i))
+            })
+            .map(|(i, _)| i)
         else {
+            // Nothing it pays for is still short (or it pays for nothing): not lost, back on
+            // the ground by the site for hauling.
+            if cost.iter().any(|c| c.item == stack.item || stands_for == Some(c.item)) {
+                self.place_ground(pos, stack);
+            }
             return;
         };
+        // Never past the cost: a trip's worth bigger than the shortfall leaves the rest by the
+        // site for hauling (#1110).
+        let room = cost[idx].count - site.delivered.get(idx).copied().unwrap_or(0);
+        let mut stack = stack;
+        if stack.count > room {
+            self.place_ground(pos, Stack { item: stack.item, count: stack.count - room });
+            stack.count = room;
+        }
         let direct = cost[idx].item == stack.item;
         let site = self.sites.get_mut(&pos).expect("just read");
         if site.stand_in_delivered.len() <= idx {

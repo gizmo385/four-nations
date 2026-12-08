@@ -492,7 +492,7 @@ fn plumbing_docs() -> &'static [(&'static str, &'static str)] {
         ),
         (
             "screen",
-            "screen(name) -> nation, research, endeavor, log, help, build or bend, as data: the \
+            "screen(name) -> nation, research, endeavor, log, help, build, bend or traders, as data: the \
              same text that screen shows, without opening it. screen(\"bend\") is the Bend \
              tool banner's own content, readable whatever tool is active: #{abilities: \
              [#{name, casters, current}]}, the abilities this settlement can use now in the \
@@ -504,7 +504,10 @@ fn plumbing_docs() -> &'static [(&'static str, &'static str)] {
              page (a column per other nation, then FUSIONS), whose techs the research step \
              sets by name. While a gate stage with tasks is under way, screen(\"endeavor\") has \
              tasks: [#{name, who, materials, chi, done, status}], each pillar (or the beam \
-             lift) with materials delivered of its cost and where it stands.",
+             lift) with materials delivered of its cost and where it stands. screen(\"traders\") is \
+             #{camped, name, leaves, offers, away}: the caravan camped now, when it leaves \
+             (\"6:10 left\"), and each offer's give, get, taken and under_way (delivered of \
+             the cost), or away with when the next is due.",
         ),
         (
             "can_build",
@@ -535,7 +538,10 @@ fn plumbing_docs() -> &'static [(&'static str, &'static str)] {
              (end_turn(1), repeated), stopping the whole script early if a wake_on event lands. Refused in a probe \
              (inline run_script code).",
         ),
-        ("events", "events() -> [#{turn, kind, text}], every event since this run started."),
+        (
+            "events",
+            "events() -> [#{turn, kind, text}], every event since this run started (kind \"caravan\": traders made camp, left or dealt).",
+        ),
         (
             "wake",
             "wake(msg) -> never returns normally: ends the whole script right there with \

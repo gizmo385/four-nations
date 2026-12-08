@@ -95,13 +95,17 @@ pub fn list() -> Vec<Value> {
                              pipeline planner while it's open (G, Tab to the Goods tab, the \
                              arrows to a good, then O for its screen or Enter for the planner; \
                              Up and Down change the planner's rate, Left and \
-                             Right move its pointer).",
+                             Right move its pointer). `traders` is the Traders screen, always \
+                             readable: `camped`, the caravan's `name`, when it `leaves`, and its \
+                             `offers` (deals, then the request, each with `give`, `get`, how \
+                             many times `taken` and, while owed, `under_way`: what is delivered \
+                             of the cost), or `away` with when the next is due.",
             "inputSchema": json!({
                 "type": "object",
                 "properties": {
                     "name": {
                         "type": "string",
-                        "enum": ["nation", "research", "endeavor", "log", "help", "build", "bend", "good", "planner"],
+                        "enum": ["nation", "research", "endeavor", "log", "help", "build", "bend", "good", "planner", "traders"],
                     },
                 },
                 "required": ["name"],
@@ -124,14 +128,22 @@ pub fn list() -> Vec<Value> {
                              press: designate {tool: harvest|remove|clear|stockpile|bend|sow, \
                              from, to, standing?, ability?}, build {building, from, \
                              to}, select {x,y} or {name}, research {tech}, cursor {x,y}, keys \
-                             {script}, gate {x,y}, cancel_gate, keep_teaching {tech}. \
+                             {script}, gate {x,y}, cancel_gate, keep_teaching {tech}, recipe {x,y,recipe}. \
+                             `recipe` sets the building at (x,y) to the recipe making the \
+                             named good (\"Lanterns\"); an unknown name, a building with \
+                             no recipe to set or a locked recipe is an error and presses \
+                             nothing. `gate` and `recipe` also report an error when the game \
+                             refuses them (a tree in the way). \
                              `keep_teaching` keeps a teaching from the oldest pending draft \
                              (screen research's `teachings.offers`) and loses the rest of it. \
                              `gate` places the endeavor's \
                              gate with its top-left tile on (x,y) once the endeavor is Ready \
                              (screen endeavor's `action` says so); `cancel_gate` withdraws its \
                              site before work on it starts. `standing` (harvest only) re-queues the designation when \
-                             the resource ripens again. `remove` takes away everything the \
+                             the resource ripens again, and over farm plots and herb gardens it \
+                             makes each plot re-sow itself after every harvest (needs Calendar). \
+                             A `sow` mark is spent on one sowing, and a reaped plot is Empty \
+                             again until it is marked once more. `remove` takes away everything the \
                              player made in the rectangle: harvest, bend, sow and clear marks, \
                              unfinished build sites, stockpile tiles (their goods drop to be \
                              hauled) and finished buildings (marked to be taken down), skipping \
@@ -169,6 +181,7 @@ pub fn list() -> Vec<Value> {
                                     "enum": [
                                         "designate", "build", "select", "research", "cursor",
                                         "keys", "gate", "cancel_gate", "keep_teaching",
+                                        "recipe",
                                     ],
                                 },
                                 "tool": {
@@ -279,7 +292,7 @@ fn run_script_tool() -> Value {
                     "items": {
                         "type": "string",
                         "enum": ["death", "arrival", "tech", "endeavor", "season", "stockpile",
-                                  "bend_failed", "need"],
+                                  "bend_failed", "need", "caravan"],
                     },
                     "description": "Which events a `wait` stops the whole script for \
                                     (`\"event\"`); defaults to data/agent.toml's own \
@@ -330,7 +343,7 @@ fn sdk_reference_tool() -> Value {
                          each porcelain entry is #{name, params, doc}, doc straight from the \
                          function's own /// comment. action_steps names every shape act's own \
                          steps argument accepts (designate, build, select, research, cursor, \
-                         keys, gate, cancel_gate, keep_teaching), each a #{step, fields, example}. Probes (inline run_script code) \
+                         keys, gate, cancel_gate, keep_teaching, recipe), each a #{step, fields, example}. Probes (inline run_script code) \
                          may call only the reads -- observe, look, inspect, cells, can_build, \
                          screen, events, plan, log, find, store, idle, need -- and never act, \
                          keys, wait or the helpers built on them; those need a saved script.",

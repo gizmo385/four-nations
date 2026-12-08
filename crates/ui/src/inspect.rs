@@ -3,6 +3,7 @@
 
 use fn_sim::building::{BuildingDef, BuildingId};
 use fn_sim::defs::Terrain;
+use fn_sim::standing::Tier;
 use fn_sim::world::{ChartStanding, PlotStage, Unit};
 use fn_sim::{Defs, Pos, World};
 
@@ -176,7 +177,7 @@ fn power_lines(world: &World, defs: &Defs, anchor: Pos, building: BuildingId) ->
 }
 
 /// A running yard's load and crew (docs/design/factory-endgame.md, "Layer 4", #1030): `Load: 8
-/// of 6 draw, machines at 75%`, and on a plant `Crew: 2 of 4 Notables`.
+/// of 6 draw, machines at 75%`, and on a plant `Crew: 2 of 4 residents`.
 pub fn load_lines(world: &World, defs: &Defs, anchor: Pos) -> Vec<String> {
     let Some(load) = world.yard_loads(defs).get(&anchor).copied() else { return Vec::new() };
     let mut lines = vec![match load.capacity {
@@ -190,7 +191,12 @@ pub fn load_lines(world: &World, defs: &Defs, anchor: Pos) -> Vec<String> {
     }];
     let (crewed, slots) = load.crew;
     if slots > 0 {
-        lines.push(format!("Crew: {crewed} of {slots} Notables"));
+        let who = match load.crew_tier {
+            Tier::Settler => "residents",
+            Tier::Citizen => "Citizens",
+            Tier::Notable => "Notables",
+        };
+        lines.push(format!("Crew: {crewed} of {slots} {who}"));
     }
     lines
 }
@@ -351,7 +357,10 @@ pub fn teaching_lines(world: &World, defs: &Defs, def: &BuildingDef, at: Pos) ->
     {
         let made = plural(&defs.item(r.output.item).name);
         let held = world.stored_total(r.output.item);
-        out.push(format!("Grows {made}: {held}/{} in stores", r.stock_limit));
+        out.push(format!(
+            "Grows {made}: {held}/{} in stores",
+            world.stock_cap(r, defs).unwrap_or(r.stock_limit)
+        ));
     }
     if let Some(c) = &def.chi_regen {
         let now = if world.chi_stone_at(at, defs) > 1.0 { ", warm now" } else { "" };
@@ -396,7 +405,10 @@ pub fn recipe_lines(world: &World, defs: &Defs, anchor: Pos) -> Vec<String> {
     let made = plural(&defs.item(recipe.output.item).name);
     let mut lines = vec![format!("Making: {made}")];
     if world.craft_idle(anchor, defs) {
-        lines.push(format!("Idle: {} {made} in stores", recipe.stock_limit));
+        lines.push(format!(
+            "Idle: {} {made} in stores",
+            world.stock_cap(recipe, defs).unwrap_or(recipe.stock_limit)
+        ));
     }
     lines.push(recipes_line(world, defs, anchor));
     lines
@@ -789,7 +801,13 @@ pub fn tile_lines(session: &Session, tool: Tool, tile: Pos) -> Option<Lines> {
         // A farm plot says what stage it's in (#198).
         if let Some(stage) = world.plot_stage(tile) {
             lines.push(Line::Detail(match stage {
-                PlotStage::Empty => "Empty".to_owned(),
+                // Says whether anything will sow it: a sow mark is spent on one sowing, so an
+                // emptied plot is bare again until it is marked once more (#1116).
+                PlotStage::Empty if world.sow_designations().any(|p| p == at) => {
+                    "Empty, marked to sow".to_owned()
+                }
+                PlotStage::Empty if world.is_standing_sow(at) => "Empty, sows itself".to_owned(),
+                PlotStage::Empty => "Empty, not marked to sow".to_owned(),
                 PlotStage::Growing => {
                     let left = world.plot_growth_left(tile).unwrap_or(0.0);
                     format!("Growing, ripe in {}", clock(left))
@@ -1855,6 +1873,18 @@ mod tests {
         assert_eq!(toggle(&s), Command::StandingSow { pos, on: false });
         s.apply(toggle(&s)).unwrap();
         assert!(!details(&s, pos).contains(&"Sow order: standing".to_owned()));
+    }
+
+    /// #1116: an emptied plot says whether anything will sow it, since a sow mark is spent on
+    /// one sowing.
+    #[test]
+    fn an_empty_plot_says_whether_it_is_marked_to_sow() {
+        let mut s = Session::new(7, Nation::Earth, 64, 64);
+        let pos = spot(&s);
+        put(&mut s, "farm_plot", pos);
+        assert!(details(&s, pos).contains(&"Empty, not marked to sow".to_owned()));
+        s.apply(Command::Sow { pos }).unwrap();
+        assert!(details(&s, pos).contains(&"Empty, marked to sow".to_owned()));
     }
 
     /// The Almanac (#677, #682): nothing until `calendar` is known, then the frost line.

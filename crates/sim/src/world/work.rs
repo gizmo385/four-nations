@@ -1040,6 +1040,14 @@ impl World {
             u.move_progress = 0.0;
             return true;
         };
+        if !self.map.get(next).is_some_and(|t| rules.passable(t)) {
+            // The route was planned before something closed the way: a solid building finished
+            // on it (#1109: a crafter walked on across a Tea Works that went up after she set
+            // off, into the pocket beyond it, and starved there), or a resource grew there.
+            // Never step into a wall: plan again from here.
+            self.replan_after_move(i);
+            return false;
+        }
         u.move_progress += speed;
         let needed = step_needed(rules, &self.map, u.pos, next);
         if u.move_progress >= needed {

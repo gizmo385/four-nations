@@ -266,6 +266,9 @@ pub(crate) fn describe_blocker(session: &Session, at: Pos, why: Blocker) -> Stri
         },
         // "only one": a landmark, such as the High Temple (#723).
         Blocker::OnlyOne => why.to_string(),
+        // "would cut ground off from the stores" (#1109): a solid building that would split the
+        // ground the stockpiles are on.
+        Blocker::CutsOff => why.to_string(),
     }
 }
 

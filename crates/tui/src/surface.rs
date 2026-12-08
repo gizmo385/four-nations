@@ -104,9 +104,13 @@ pub struct Host {
     turn_seconds: u32,
     /// How many `end_turn` turns have completed.
     turn: u32,
-    /// How many lines of `ui.alerts.history()` already belong to a turn `observe` has reported:
-    /// an `observe` between turns, or right after one, reports exactly what's new since then.
-    alerts_since_turn: usize,
+    /// The id of the newest line of `ui.alerts.history()` that already belongs to a turn
+    /// `observe` has reported: an `observe` between turns, or right after one, reports exactly
+    /// what's new since then. An id, not a count: the history is bounded
+    /// (`fn_ui::alerts::MAX_HISTORY`) and drops its oldest lines once full, so a count stops
+    /// growing there and a long game's `events()` and `alerts` came back empty for good (#1115,
+    /// `fable-water-full` after T2131).
+    alerts_through: u64,
     /// The persistent event log [`Self::end_turn`] grows every turn it runs: the same alert
     /// kinds that are worth stopping for, mapped to [`EventKind`], plus a need flag the first
     /// time it's ever shown this whole session ([`Self::needs_ever_seen`]). Never rotated or
@@ -191,7 +195,7 @@ impl Host {
             palette,
             turn_seconds: DEFAULT_TURN_SECONDS,
             turn: 0,
-            alerts_since_turn: 0,
+            alerts_through: 0,
             events: Vec::new(),
             needs_ever_seen: BTreeSet::new(),
             log: RunLog::new(seed, nation),
@@ -226,7 +230,7 @@ impl Host {
     /// starts"): the deterministic autoplay opening it names, fast-forwarded `prelude.minutes`
     /// game minutes, directly against this session's own world (`prelude::run`). Turn 0 starts
     /// right after, and nothing the prelude logged shows in the first `observe`
-    /// (`Self::alerts_since_turn` is reset to skip it) -- a player who starts the same scenario
+    /// (`Self::alerts_through` is reset to skip it) -- a player who starts the same scenario
     /// sees exactly the same screen a fresh `Host::new` never built up to. `Self::header` keeps
     /// `prelude` from here on, so `--watch`, `--resume` and `fn_agent keys` can run it again.
     pub fn with_prelude(self, prelude: Prelude) -> Self {
@@ -246,7 +250,7 @@ impl Host {
         build: &str,
     ) -> Self {
         self.score_start = prelude::run_with(self.app_mut(), &prelude, root, build);
-        self.alerts_since_turn = self.app().ui.alerts.history().len();
+        self.alerts_through = self.newest_alert_id();
         self.header.prelude = Some(prelude);
         self
     }
@@ -552,17 +556,18 @@ impl Host {
             need_flags(&self.app().session).into_iter().map(|(w, _)| w).collect();
         let mut stopped = None;
         for _ in 0..turns {
-            let before_alerts = self.app().ui.alerts.history().len();
+            let before_alerts = self.newest_alert_id();
             let ticks = self.turn_seconds * TICKS_PER_SECOND;
             self.app_mut().run_ticks(ticks);
             self.turn += 1;
             let tick = self.app().session.world.tick;
             self.log.push(LogEntry::Turn { index: self.turn, tick });
-            let after_alerts = self.app().ui.alerts.history().len();
-            self.alerts_since_turn = after_alerts;
+            let after_alerts = self.newest_alert_id();
+            self.alerts_through = after_alerts;
             if after_alerts > before_alerts {
                 let history = self.app().ui.alerts.history();
-                let fresh = &history[before_alerts..after_alerts];
+                let fresh: Vec<&AlertEntry> =
+                    history.iter().filter(|e| e.id > before_alerts).collect();
                 let worth: Vec<&str> =
                     fresh.iter().filter(|e| e.worth_stopping()).map(|e| e.text.as_str()).collect();
                 let new_events: Vec<Event> = fresh
@@ -604,6 +609,11 @@ impl Host {
         obs
     }
 
+    /// The id of the newest alert line (0 when there are none).
+    fn newest_alert_id(&self) -> u64 {
+        self.app().ui.alerts.history().last().map_or(0, |e| e.id)
+    }
+
     /// The persistent event log's own current length (`Self::events`): a script run's starting
     /// mark (docs/design/agent-scripting.md, "`run_script`": `events()`), captured once when
     /// the run begins so [`Self::events_since`] can later answer "since the script started".
@@ -638,8 +648,8 @@ impl Host {
         let season = season_view(session, 0)
             .map(|s| s.heading.split(" · ").next().unwrap_or(&s.heading).to_owned());
         let history = ui.alerts.history();
-        let start = self.alerts_since_turn.min(history.len());
-        let alerts = history[start..].iter().map(|e| e.text.clone()).collect();
+        let alerts =
+            history.iter().filter(|e| e.id > self.alerts_through).map(|e| e.text.clone()).collect();
         Observation {
             turn: self.turn,
             clock: side.clock,
@@ -866,10 +876,34 @@ impl Host {
             "bend" => Ok(ScreenView::Bend(self.bend_screen())),
             "good" => self.good_screen().map(ScreenView::Good),
             "planner" => self.planner_screen().map(ScreenView::Planner),
+            "traders" => Ok(ScreenView::Traders(self.traders_screen())),
             other => Err(format!(
                 "no such screen {other:?} (nation, research, endeavor, log, help, build, bend, \
-                 good or planner)"
+                 good, planner or traders)"
             )),
+        }
+    }
+
+    /// The Traders screen (`M`, #438) as data (#1115): the caravan camped now, or when the next
+    /// is due. Free and always readable, like `nation`: `fn_ui::trade::view`'s own rows.
+    fn traders_screen(&self) -> TradersScreenView {
+        match fn_ui::trade::view(&self.app().session) {
+            fn_ui::trade::TradersView::Camp(c) => TradersScreenView {
+                camped: true,
+                name: c.name,
+                leaves: c.left,
+                offers: c.offers.into_iter().map(TraderOfferView::from).collect(),
+                tea: c.tea,
+                away: None,
+            },
+            fn_ui::trade::TradersView::Away(text) => TradersScreenView {
+                camped: false,
+                name: String::new(),
+                leaves: String::new(),
+                offers: Vec::new(),
+                tea: None,
+                away: Some(text),
+            },
         }
     }
 
@@ -1204,11 +1238,16 @@ impl Host {
                             | ActionStep::Gate { .. }
                             | ActionStep::CancelGate
                             | ActionStep::KeepTeaching { .. }
+                            | ActionStep::Recipe { .. }
                     ) {
                         let notice = self.app().ui.notice.clone();
                         if !notice.is_empty() {
                             notices.push(StepNotice { step: index, notice });
                         }
+                    }
+                    if let Some(reason) = self.refusal_after(step, &mut pressed) {
+                        error = Some(ActError { step: index, reason });
+                        break;
                     }
                 }
                 Err(reason) => {
@@ -1257,6 +1296,67 @@ impl Host {
             ActionStep::Gate { x, y } => self.plan_gate(Pos::new(*x, *y)),
             ActionStep::CancelGate => self.plan_cancel_gate(),
             ActionStep::KeepTeaching { tech } => self.plan_keep_teaching(tech),
+            ActionStep::Recipe { x, y, recipe } => self.plan_recipe(Pos::new(*x, *y), recipe),
+        }
+    }
+
+    /// `recipe {x, y, recipe}` (#1115): the building panel's keys (`R` on the building with the
+    /// cursor on it, the arrows from the recipe it is on to the named one, `Enter`, `Esc`).
+    /// Validated first, so a wrong name or a building with nothing to set presses nothing; the
+    /// recipe is matched on its output's name, singular or plural, any case.
+    fn plan_recipe(&self, pos: Pos, recipe: &str) -> Result<Vec<KeyEvent>, String> {
+        if !self.in_bounds(pos) {
+            return Err(format!("recipe: ({},{}) isn't on the map", pos.x, pos.y));
+        }
+        let session = &self.app().session;
+        let edit = fn_ui::building::open(session, pos).map_err(|why| format!("recipe: {why}"))?;
+        let view = fn_ui::building::view(session, &edit);
+        let want = recipe.trim().to_lowercase();
+        let name_of =
+            |r: &fn_ui::building::RecipeRow| session.defs.item(r.output).name.to_lowercase();
+        let Some(target) = view.recipes.iter().position(|r| {
+            let n = name_of(r);
+            want == n || want == format!("{n}s") || want.strip_suffix('s') == Some(n.as_str())
+        }) else {
+            let known: Vec<String> =
+                view.recipes.iter().map(|r| session.defs.item(r.output).name.clone()).collect();
+            return Err(format!(
+                "recipe: the {} has no recipe {recipe:?} (it makes {})",
+                view.name,
+                known.join(", ")
+            ));
+        };
+        if let Some(tech) = &view.recipes[target].locked {
+            return Err(format!("recipe: {recipe} needs {tech}"));
+        }
+        let mut keys = self.close_overlay_keys();
+        keys.extend(self.close_tool_keys());
+        keys.extend(walk_keys(self.app().ui.cursor, pos));
+        keys.push(char_key('r'));
+        keys.extend(step_rows(edit.cursor, target));
+        keys.push(enter_key());
+        keys.push(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        Ok(keys)
+    }
+
+    /// Why a step that ran was refused anyway, once its keys are pressed (#1115): a `gate`
+    /// the sim turned down (a tree in the way; the Gate tool is still armed, so it is put away)
+    /// or a `recipe` the sim refused. Both leave the reason as the Tool section's notice, which
+    /// is what a player reads. `None` for every other step, and for one that worked.
+    fn refusal_after(&mut self, step: &ActionStep, pressed: &mut Vec<KeyEvent>) -> Option<String> {
+        match step {
+            ActionStep::Gate { .. } if self.app().ui.tool == Tool::Gate => {
+                let why = self.app().ui.notice.clone();
+                // Drop the armed tool the way a player would, so the next step starts clean.
+                let esc = KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE);
+                self.shell.key(esc);
+                pressed.push(esc);
+                Some(format!("gate: {}", if why.is_empty() { "placement refused" } else { &why }))
+            }
+            ActionStep::Recipe { .. } if self.app().ui.notice.starts_with("Can't") => {
+                Some(format!("recipe: {}", self.app().ui.notice))
+            }
+            _ => None,
         }
     }
 
@@ -1742,6 +1842,11 @@ fn first_new_flag(seen: &mut BTreeSet<String>, now: Vec<(String, usize)>) -> Opt
 /// `false` there -- the only `Bend` this ever sees `true` for is a failed one (`worth_stopping`'s
 /// own doc comment), so it alone becomes [`EventKind::BendFailed`].
 fn event_kind_for_alert(entry: &AlertEntry) -> Option<EventKind> {
+    // Traders never stop a turn (`worth_stopping`), but an agent wants to hear when a caravan
+    // comes and goes: the Traders screen is where the deals are, and they close with the visit.
+    if entry.kind == AlertKind::Trade {
+        return Some(EventKind::Caravan);
+    }
     if !entry.worth_stopping() {
         return None;
     }
@@ -1753,11 +1858,10 @@ fn event_kind_for_alert(entry: &AlertEntry) -> Option<EventKind> {
         AlertKind::Season => Some(EventKind::Season),
         AlertKind::Stockpile => Some(EventKind::Stockpile),
         AlertKind::Bend => Some(EventKind::BendFailed),
-        AlertKind::Chart
-        | AlertKind::Agent
-        | AlertKind::BendTip
-        | AlertKind::Research
-        | AlertKind::Trade => None,
+        // "Tsomo is starving" (#1109): the named form of a Starving need flag.
+        AlertKind::Starving => Some(EventKind::Need),
+        AlertKind::Trade => unreachable!("answered above"),
+        AlertKind::Chart | AlertKind::Agent | AlertKind::BendTip | AlertKind::Research => None,
     }
 }
 
@@ -1839,6 +1943,12 @@ pub enum ActionStep {
     /// offers it, or when it is in a later draft than the one the box shows
     /// (`screen {"research"}`'s `teachings.offers`, oldest first).
     KeepTeaching { tech: String },
+    /// `{x, y, recipe}` (#1115): set the building at `(x, y)` to the recipe that makes `recipe`
+    /// (its output's name, "Lanterns" or "Parkas"; as the building's own panel lists them), the
+    /// panel's own way: `R` on the building, the arrows to the row, `Enter`, `Esc`. Refused
+    /// before anything is pressed when no building stands there, it has no recipe to set, the
+    /// name matches none of its recipes, or the recipe is still locked behind a tech.
+    Recipe { x: i32, y: i32, recipe: String },
 }
 
 /// A tile, for [`ActionStep::Designate`] and [`ActionStep::Build`]'s `from` and `to`.
@@ -2051,6 +2161,7 @@ fn step_label(step: &ActionStep) -> String {
         ActionStep::Gate { x, y } => format!("place gate at ({x},{y})"),
         ActionStep::CancelGate => "withdraw gate site".to_owned(),
         ActionStep::KeepTeaching { tech } => format!("keep teaching {tech}"),
+        ActionStep::Recipe { x, y, recipe } => format!("set ({x},{y}) to {recipe}"),
     }
 }
 
@@ -2201,6 +2312,9 @@ pub enum EventKind {
     Stockpile,
     BendFailed,
     Need,
+    /// A caravan made camp, found nowhere to, left, or a deal or request was done (#1115): the
+    /// Traders alerts, which never stop a turn.
+    Caravan,
 }
 
 impl EventKind {
@@ -2217,6 +2331,7 @@ impl EventKind {
             Self::Stockpile => "stockpile",
             Self::BendFailed => "bend_failed",
             Self::Need => "need",
+            Self::Caravan => "caravan",
         }
     }
 }
@@ -2370,6 +2485,54 @@ pub enum ScreenView {
     Bend(BendScreenView),
     Good(GoodScreenView),
     Planner(PlannerScreenView),
+    Traders(TradersScreenView),
+}
+
+/// `screen {"traders"}` (#1115): the Traders screen's own page. `camped` is whether a caravan is
+/// camped now; then `name`, `leaves` ("6:10 left", when it goes) and `offers` (its deals, then
+/// its request, one per slot) say what it offers, each with how many times it was taken and,
+/// while taken and not done, how much is delivered of its cost (`under_way`). With none camped,
+/// `away` says when the next is due.
+#[derive(Clone, Debug, Serialize)]
+pub struct TradersScreenView {
+    pub camped: bool,
+    pub name: String,
+    pub leaves: String,
+    pub offers: Vec<TraderOfferView>,
+    pub tea: Option<String>,
+    pub away: Option<String>,
+}
+
+/// One slot of a visit, as the Traders screen words it.
+#[derive(Clone, Debug, Serialize)]
+pub struct TraderOfferView {
+    pub slot: u8,
+    pub request: bool,
+    pub name: String,
+    pub give: String,
+    pub get: String,
+    pub taken: String,
+    pub stores: String,
+    pub under_way: Option<String>,
+    pub can_take: bool,
+    pub can_cancel: bool,
+}
+
+impl From<fn_ui::trade::OfferRow> for TraderOfferView {
+    fn from(o: fn_ui::trade::OfferRow) -> Self {
+        Self {
+            slot: o.slot,
+            request: o.request,
+            name: o.name,
+            give: o.give,
+            get: o.get,
+            taken: o.taken,
+            stores: o.stores,
+            under_way: o.under_way,
+            can_take: o.can_take,
+            can_cancel: o.can_cancel,
+        }
+    }
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -2893,6 +3056,7 @@ pub(crate) fn key_token(key: KeyEvent) -> String {
         KeyCode::End => "<end>".to_owned(),
         KeyCode::Backspace => "<bs>".to_owned(),
         KeyCode::Delete => "<del>".to_owned(),
+        KeyCode::Insert => "<ins>".to_owned(),
         KeyCode::F(n) => format!("<f{n}>"),
         other => format!("<{other:?}>"),
     }
@@ -4785,6 +4949,165 @@ mod tests {
         let s = &mut h.app_mut().session;
         let text = s.world.save(&s.defs).unwrap().replacen("Dormant", "Ready(tick:0)", 1);
         s.world = fn_sim::World::load(&text, &s.defs).unwrap();
+    }
+
+    /// Puts a building down on the free 2x2 spot nearest the first settler.
+    fn put_building(h: &mut Host, id: &str) -> Pos {
+        let s = &mut h.app_mut().session;
+        let id = s.defs.building_id(id).unwrap();
+        let home = s.world.units[0].pos;
+        let bed = s.defs.building_id("bed").unwrap();
+        let at = s
+            .world
+            .map
+            .iter()
+            .map(|(p, _)| p)
+            .filter(|&p| {
+                [(0, 0), (1, 0), (0, 1), (1, 1)].iter().all(|&(dx, dy)| {
+                    let q = Pos::new(p.x + dx, p.y + dy);
+                    q != home && s.world.check_build(q, bed, &s.defs).is_ok()
+                })
+            })
+            .min_by_key(|p| ((p.x - home.x).pow(2) + (p.y - home.y).pow(2), p.x, p.y))
+            .expect("room near home");
+        s.world.put_building(fn_sim::geom::Footprint::new(at, 2, 2), id, &s.defs);
+        at
+    }
+
+    /// #1115: `recipe {x, y, recipe}` sets a Workshop by the good's name, any tile of it, and
+    /// refuses an unknown name, a locked recipe and a building with nothing to set, pressing
+    /// nothing.
+    #[test]
+    fn act_recipe_sets_a_workshop_by_name_and_refuses_what_cannot_be_set() {
+        let mut h = host(Nation::Earth);
+        let at = put_building(&mut h, "workshop");
+        let recipe = |h: &mut Host, x: i32, y: i32, name: &str| {
+            h.act(&[ActionStep::Recipe { x, y, recipe: name.to_owned() }], None)
+        };
+        let choice = |h: &Host| {
+            let s = &h.app().session;
+            s.world.recipe_choice_at(at, &s.defs)
+        };
+
+        let r = recipe(&mut h, at.x, at.y, "Teapots");
+        let err = r.error.expect("a Workshop has no Teapots").reason;
+        assert!(err.starts_with("recipe: the Workshop has no recipe \"Teapots\""), "{err}");
+        assert!(r.keys.is_empty());
+
+        let r = recipe(&mut h, at.x, at.y, "wares");
+        assert_eq!(r.error.expect("locked").reason, "recipe: wares needs Trade Wares");
+        assert!(r.keys.is_empty());
+        assert_eq!(choice(&h), None);
+
+        let id = h.app().session.defs.building_id("workshop").unwrap();
+        h.app_mut().session.defs.buildings[id.0 as usize].alt_recipes[0].unlocked_by = None;
+        let r = recipe(&mut h, at.x + 1, at.y + 1, "Wares");
+        assert!(r.error.is_none(), "{:?}", r.error);
+        assert_eq!(choice(&h), Some(0));
+        assert_eq!(r.notices[0].notice, "Workshop now makes Wares");
+        assert!(h.app().ui.screen.is_none(), "the panel is closed again");
+
+        let r = recipe(&mut h, at.x, at.y, "tools");
+        assert!(r.error.is_none(), "{:?}", r.error);
+        assert_eq!(choice(&h), None);
+
+        let home = h.app().session.world.units[0].pos;
+        let r = recipe(&mut h, home.x, home.y, "tools");
+        assert!(r.error.unwrap().reason.starts_with("recipe: "));
+        assert!(r.keys.is_empty());
+    }
+
+    /// #1115: a `gate` the game refuses after its keys (a site that is blocked) is the step's
+    /// error, with the notice the player reads, and the Gate tool is put away again.
+    #[test]
+    fn act_gate_reports_an_error_when_placement_is_refused() {
+        let mut h = host(Nation::Earth);
+        make_ready(&mut h);
+        let anchor = free_gate_anchor(&h);
+        // Wall the site in: every tile of it becomes mountain, which nothing can be built on.
+        let s = &mut h.app_mut().session;
+        let cursor = fn_ui::gate::cursor_for(s, anchor).unwrap();
+        let fp = fn_ui::gate::placement(s, cursor).unwrap().footprint;
+        for p in fp.tiles() {
+            s.world.map[p].terrain = Terrain::Mountain;
+        }
+        s.world.map_changed();
+        let result = h.act(&[ActionStep::Gate { x: anchor.x, y: anchor.y }], None);
+        let err = result.error.expect("a blocked gate is an error");
+        assert!(err.reason.starts_with("gate: Can't place The Harmony Gate"), "{}", err.reason);
+        assert_eq!(h.observe().tool, "Select", "the tool is put away");
+        assert!(matches!(
+            h.app().session.world.endeavor(),
+            fn_sim::world::EndeavorState::Ready { .. }
+        ));
+    }
+
+    /// #1115: the alert history is bounded, and `end_turn` used to find what was new by its
+    /// length, so once it was full (about T2131 in `fable-water-full`) nothing counted as new:
+    /// no events, no alerts. Fresh lines are found by id now.
+    #[test]
+    fn events_and_alerts_keep_coming_once_the_alert_history_is_full() {
+        let mut h = host(Nation::Fire).with_turn_seconds(5);
+        let tick = h.app().session.world.tick;
+        for i in 0..fn_ui::alerts::MAX_HISTORY + 50 {
+            h.app_mut().ui.alerts.push_agent(tick, format!("filler {i}"));
+        }
+        assert_eq!(h.app().ui.alerts.history().len(), fn_ui::alerts::MAX_HISTORY);
+        h.end_turn(1);
+        let ability = ability_for_nation(&h.app().session.defs, Nation::Fire).unwrap();
+        let pos = h.app().session.world.units[0].pos;
+        h.app_mut().session.apply(Command::Bend { ability, pos }).unwrap();
+        h.app_mut().session.world.map[pos].terrain = Terrain::Mountain;
+        h.app_mut().session.world.map_changed();
+        let mark = h.event_mark();
+        let obs = h.end_turn(20);
+        let events = h.events_since(mark);
+        assert_eq!(events.len(), 1, "{events:?}");
+        assert_eq!(events[0].kind, EventKind::BendFailed);
+        assert!(obs.stopped.is_some(), "the turn stops on a failed bend: {obs:?}");
+    }
+
+    /// #1115: `screen {"traders"}` says when the next caravan is due, then, once one is camped,
+    /// its offers and when it leaves; and `events()` hears it make camp and leave.
+    #[test]
+    fn the_traders_screen_and_caravan_events() {
+        let mut h = Host::from_scenario("earth-year-two").unwrap().with_turn_seconds(20);
+        let ScreenView::Traders(away) = h.screen("traders").unwrap() else { panic!() };
+        assert!(!away.camped && away.offers.is_empty());
+        assert!(away.away.as_deref().is_some_and(|t| t.contains("are due in")), "{away:?}");
+
+        let mark = h.event_mark();
+        for _ in 0..40 {
+            if matches!(h.screen("traders"), Ok(ScreenView::Traders(t)) if t.camped) {
+                break;
+            }
+            h.end_turn(1);
+        }
+        let ScreenView::Traders(camp) = h.screen("traders").unwrap() else { panic!() };
+        assert!(camp.camped, "{camp:?}");
+        assert!(camp.name.contains("traders") && camp.leaves.ends_with("left"), "{camp:?}");
+        assert!(camp.offers.iter().any(|o| o.request) && camp.offers.len() > 1, "{camp:?}");
+        let caravan: Vec<_> =
+            h.events_since(mark).into_iter().filter(|e| e.kind == EventKind::Caravan).collect();
+        assert!(caravan.len() == 1 && caravan[0].text.contains("made camp"), "{caravan:?}");
+
+        // Take the first deal: what is owed shows as delivered-of-cost.
+        h.app_mut().session.apply(Command::TakeDeal { slot: 0 }).unwrap();
+        let ScreenView::Traders(camp) = h.screen("traders").unwrap() else { panic!() };
+        assert!(camp.offers[0].under_way.as_deref().is_some_and(|t| t.contains("delivered")));
+
+        for _ in 0..200 {
+            if matches!(h.screen("traders"), Ok(ScreenView::Traders(t)) if !t.camped) {
+                break;
+            }
+            h.end_turn(1);
+        }
+        let left: Vec<_> = h
+            .events_since(mark)
+            .into_iter()
+            .filter(|e| e.kind == EventKind::Caravan && e.text.ends_with("left"))
+            .collect();
+        assert_eq!(left.len(), 1, "{:?}", h.events_since(mark));
     }
 
     /// A top-left tile near the first settler where the gate fits.

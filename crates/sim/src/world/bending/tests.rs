@@ -356,3 +356,23 @@ fn replay_without_the_bend_commands_diverges() {
     replayed.replay(&log, original.tick, &defs);
     assert_ne!(snapshot(&replayed), snapshot(&original));
 }
+
+/// #1109 (`opus-fire-full`: Shaw starved with 1,300 cabbage in stores while bending Hearthflame
+/// over and over): a bend never outranks eating. A hungry Fire bender holding a Hearthflame job
+/// goes to the stores and eats, then comes back to it. Shaw himself had been shut in by a
+/// Workshop his stale route walked him across (`walk`'s own test covers that).
+#[test]
+fn a_hungry_bender_eats_before_bending_on() {
+    let defs = Defs::bundled();
+    let mut w = World::with_map(1, arena(9, 5), Nation::Fire, &[at(1, 2)], &defs);
+    let cabbage = defs.item_id("cabbage").unwrap();
+    w.zones.insert(at(7, 2));
+    w.stored.insert(at(7, 2), Stack { item: cabbage, count: 20 });
+    let hearth = id(&defs, "hearthflame");
+    w.apply(Command::Bend { ability: hearth, pos: at(2, 2) }, &defs).unwrap();
+    run_until(&mut w, &defs, 200, |w| matches!(w.units[0].task(), Some(Task::Bend(_))));
+    w.units[0].needs.hunger = defs.needs.hunger.low - 1.0;
+    run_until(&mut w, &defs, 50, |w| matches!(w.units[0].task(), Some(Task::Eat(_))));
+    run_until(&mut w, &defs, 600, |w| w.units[0].needs.hunger > defs.needs.hunger.low);
+    assert!(w.stored.get(&at(7, 2)).is_none_or(|s| s.count < 20), "it ate from the stores");
+}

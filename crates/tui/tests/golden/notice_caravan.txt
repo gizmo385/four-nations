@@ -1,5 +1,5 @@
 ┌──────────────────────────────────┐
 │ Fire Nation traders              │
 │ made camp                        │
-│ Enter jump · M trade · Del ✕     │
+│ Ins jump · M trade · Del ✕       │
 └──────────────────────────────────┘
