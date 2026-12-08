@@ -94,6 +94,14 @@ const ACTION_STEP_DOCS: &[ActionStepDoc] = &[
                  in a later draft than the first.",
         example: "act([#{step: \"keep_teaching\", tech: \"Guru Teachings\"}], \"keep the chakras\")",
     },
+    ActionStepDoc {
+        step: "recipe",
+        fields: "{x, y, recipe}: sets the building at (x, y) to the recipe that makes the named \
+                 good (\"Lanterns\", \"Parkas\"), the building panel's own way. An error, with \
+                 nothing pressed, for a tile with no building, a building with no recipe to \
+                 set, a name it has no recipe for, or a recipe still locked behind a tech.",
+        example: "act([#{step: \"recipe\", x: 40, y: 22, recipe: \"Lanterns\"}])",
+    },
 ];
 
 /// `sdk_reference`'s own action-step half: `ACTION_STEP_DOCS` as `#{step, fields, example}`
@@ -124,6 +132,7 @@ mod tests {
             ActionStep::Gate { .. } => "gate",
             ActionStep::CancelGate => "cancel_gate",
             ActionStep::KeepTeaching { .. } => "keep_teaching",
+            ActionStep::Recipe { .. } => "recipe",
         }
     }
 
@@ -150,6 +159,7 @@ mod tests {
             ActionStep::Gate { x: 0, y: 0 },
             ActionStep::CancelGate,
             ActionStep::KeepTeaching { tech: "Guru Teachings".into() },
+            ActionStep::Recipe { x: 0, y: 0, recipe: "Lanterns".into() },
         ]
     }
 

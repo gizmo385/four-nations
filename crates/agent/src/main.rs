@@ -96,7 +96,7 @@ runaway, asked or event), so a shell loop (scripts/agent-run.sh, say) can tell w
 look. A runaway is more work than data/agent.toml's max_operations between two waits (each wait
 starts the count again; native calls such as cells and act count too). --wake-on is a
 comma-separated list from death, arrival, tech, endeavor, season, stockpile,
-bend_failed, need (data/agent.toml's own default_wake with none given). --plan FILE (a JSON
+bend_failed, need, caravan (data/agent.toml's own default_wake with none given). --plan FILE (a JSON
 object, within data/agent.toml's plan_bytes) is the plan that plan() returns, as the plan tool would
 have set it.
 
@@ -651,9 +651,10 @@ fn parse_event_kind(s: &str) -> Result<EventKind, String> {
         "stockpile" => Ok(EventKind::Stockpile),
         "bend_failed" => Ok(EventKind::BendFailed),
         "need" => Ok(EventKind::Need),
+        "caravan" => Ok(EventKind::Caravan),
         other => Err(format!(
             "unknown --wake-on kind {other:?} (want death, arrival, tech, endeavor, season, \
-             stockpile, bend_failed or need)"
+             stockpile, bend_failed, need or caravan)"
         )),
     }
 }

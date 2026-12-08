@@ -199,7 +199,8 @@ for a one-off probe. The script runs until one of these happens:
 | More work than the budget since the last `wait` | `runaway` (how much, and the line it stopped on) |
 
 Event kinds are the alert kinds plus needs: `death`, `arrival`, `tech`, `endeavor`, `season`,
-`stockpile`, `bend_failed`, and `need` (a need flag first shown). These are the same events that
+`stockpile`, `bend_failed`, and `need` (a need flag first shown), plus `caravan` (#1115: traders made camp,
+found nowhere to, left, or a deal or request was done; it never stops `end_turn`). These are the same events that
 stop `end_turn` today. The default `wake_on` is `death`, `need` and `endeavor`. The others are
 listed in `events()` for the script to handle. `turns` defaults to 15 and is capped at 180 (one
 game year). A headless year takes seconds: a release build ran 69 early-game turns in 1.2 s.
