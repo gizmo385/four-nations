@@ -466,3 +466,31 @@ fn the_almanac_counts_down_to_the_first_frost() {
     w.tick = winter + 1;
     assert_eq!(w.almanac(&defs).unwrap().frost_in, Some(year - 1));
 }
+
+/// #1116: a sow mark is spent on the one sowing. Ten Herb Gardens marked together all get sown,
+/// grow, are reaped and are Empty again with no mark left, which an agent read as "the marks
+/// don't stick" (they did; they were used up). Only a standing order brings them back.
+#[test]
+fn a_sow_mark_is_spent_on_one_sowing_and_only_a_standing_order_outlives_the_reap() {
+    let (mut w, defs) = setup(Nation::Air, 3, &[at(0, 0), at(1, 0), at(2, 0)]);
+    let id = defs.building_id("herb_garden").unwrap();
+    let def = defs.building(id).farm.expect("herb gardens grow herbs");
+    let (plain, standing) = (at(5, 5), at(6, 5));
+    for p in [plain, standing] {
+        w.put_building(Footprint::single(p), id, &defs);
+        w.apply(Command::Sow { pos: p }, &defs).unwrap();
+    }
+    w.designate_stockpile(at(0, 14)).unwrap();
+    grant_calendar(&mut w, &defs);
+    w.apply(Command::StandingSow { pos: standing, on: true }, &defs).unwrap();
+    run_until(&mut w, &defs, secs(def.sow_seconds) * 4 + 400, |w| {
+        [plain, standing].iter().all(|&p| w.plot_stage(p) == Some(PlotStage::Growing))
+    });
+    run_until(&mut w, &defs, secs(def.grow_seconds + def.reap_seconds * 4.0) + 1000, |w| {
+        w.plot_stage(plain) == Some(PlotStage::Empty)
+    });
+    run(&mut w, &defs, secs(30.0));
+    assert_eq!(w.plot_stage(plain), Some(PlotStage::Empty), "nothing re-sows a spent mark");
+    assert!(!w.sow_designations().any(|p| p == plain));
+    assert_ne!(w.plot_stage(standing), Some(PlotStage::Empty), "the standing order sowed it again");
+}

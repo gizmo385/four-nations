@@ -140,7 +140,10 @@ pub fn list() -> Vec<Value> {
                              gate with its top-left tile on (x,y) once the endeavor is Ready \
                              (screen endeavor's `action` says so); `cancel_gate` withdraws its \
                              site before work on it starts. `standing` (harvest only) re-queues the designation when \
-                             the resource ripens again. `remove` takes away everything the \
+                             the resource ripens again, and over farm plots and herb gardens it \
+                             makes each plot re-sow itself after every harvest (needs Calendar). \
+                             A `sow` mark is spent on one sowing, and a reaped plot is Empty \
+                             again until it is marked once more. `remove` takes away everything the \
                              player made in the rectangle: harvest, bend, sow and clear marks, \
                              unfinished build sites, stockpile tiles (their goods drop to be \
                              hauled) and finished buildings (marked to be taken down), skipping \

@@ -801,7 +801,13 @@ pub fn tile_lines(session: &Session, tool: Tool, tile: Pos) -> Option<Lines> {
         // A farm plot says what stage it's in (#198).
         if let Some(stage) = world.plot_stage(tile) {
             lines.push(Line::Detail(match stage {
-                PlotStage::Empty => "Empty".to_owned(),
+                // Says whether anything will sow it: a sow mark is spent on one sowing, so an
+                // emptied plot is bare again until it is marked once more (#1116).
+                PlotStage::Empty if world.sow_designations().any(|p| p == at) => {
+                    "Empty, marked to sow".to_owned()
+                }
+                PlotStage::Empty if world.is_standing_sow(at) => "Empty, sows itself".to_owned(),
+                PlotStage::Empty => "Empty, not marked to sow".to_owned(),
                 PlotStage::Growing => {
                     let left = world.plot_growth_left(tile).unwrap_or(0.0);
                     format!("Growing, ripe in {}", clock(left))
@@ -1867,6 +1873,18 @@ mod tests {
         assert_eq!(toggle(&s), Command::StandingSow { pos, on: false });
         s.apply(toggle(&s)).unwrap();
         assert!(!details(&s, pos).contains(&"Sow order: standing".to_owned()));
+    }
+
+    /// #1116: an emptied plot says whether anything will sow it, since a sow mark is spent on
+    /// one sowing.
+    #[test]
+    fn an_empty_plot_says_whether_it_is_marked_to_sow() {
+        let mut s = Session::new(7, Nation::Earth, 64, 64);
+        let pos = spot(&s);
+        put(&mut s, "farm_plot", pos);
+        assert!(details(&s, pos).contains(&"Empty, not marked to sow".to_owned()));
+        s.apply(Command::Sow { pos }).unwrap();
+        assert!(details(&s, pos).contains(&"Empty, marked to sow".to_owned()));
     }
 
     /// The Almanac (#677, #682): nothing until `calendar` is known, then the frost line.

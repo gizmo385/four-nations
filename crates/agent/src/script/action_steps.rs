@@ -30,7 +30,9 @@ const ACTION_STEP_DOCS: &[ActionStepDoc] = &[
                  rectangle. \"remove\" takes away everything the player made in it (marks, \
                  build sites, stockpile tiles and finished buildings, skipping landmarks) and \
                  takes no flag; \"clear\" is the ground only. standing (default false) only applies when tool is \"harvest\": \
-                 true re-queues the designation once the resource ripens again. ability only applies when tool is \"bend\": the ability's own name (as the \
+                 true re-queues the designation once the resource ripens again, and over farm plots \
+                 and herb gardens makes each plot re-sow itself after every harvest (needs Calendar; \
+                 a \"sow\" mark is spent on one sowing). ability only applies when tool is \"bend\": the ability's own name (as the \
                  Bend tool's own banner shows it, as screen(\"bend\") lists them -- each nation's \
                  abilities are its own, so read the list rather than guessing a name); with \
                  none given, the \
