@@ -6,11 +6,11 @@
 //! ┌──────────────────────────────────┐
 //! │ Fire Nation traders              │
 //! │ made camp                        │
-//! │ Enter jump · M trade · Del ✕     │
+//! │ Ins jump · M trade · Del ✕       │
 //! └──────────────────────────────────┘
 //! ┌──────────────────────────────────┐
 //! │ Research done: Ice Construction  │
-//! │ Enter · T research · Del ✕       │
+//! │ Ins · T research · Del ✕         │
 //! └──────────────────────────────────┘
 //!  +1 more · Del dismiss
 //! ```
@@ -19,7 +19,7 @@
 //! warning colour for traders, the bad one for a death, the accent for the rest). At most
 //! [`MAX_BOXES`] are drawn, then a "+N more" line; a box that doesn't fit under the ones above
 //! it is dropped, and the first shrinks its body to fit. Keys only: the terminal takes no
-//! mouse. `Enter` runs the top notice's first action and `Del` (or `Esc`, with nothing
+//! mouse. `Ins` runs the top notice's first action and `Del` (or `Esc`, with nothing
 //! selected) dismisses it (`fn_ui::app::App`).
 
 use fn_ui::alerts::Kind;

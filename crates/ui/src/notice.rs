@@ -61,7 +61,7 @@ impl NoticeAction {
     }
 
     /// The key that does this anywhere, where the game has one: `T` opens research and `M` the
-    /// Traders screen. A jump has none of its own: it is the notice's `Enter` or a click.
+    /// Traders screen. A jump has none of its own: it is the notice's `Ins` or a click.
     pub fn key(self) -> Option<&'static str> {
         match self {
             Self::OpenResearch => Some("T"),
@@ -71,10 +71,10 @@ impl NoticeAction {
     }
 }
 
-/// One key hint of a notice, for a frontend with no buttons ("Enter jump", "M trade").
+/// One key hint of a notice, for a frontend with no buttons ("Ins jump", "M trade").
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct KeyHint {
-    /// The key (or keys), as the hint bar writes them: "Enter", "Enter · T", "M".
+    /// The key (or keys), as the hint bar writes them: "Ins", "Ins · T", "M".
     pub key: String,
     /// What it does, in a word.
     pub label: &'static str,
@@ -130,8 +130,8 @@ impl Notice {
 }
 
 impl Notice {
-    /// The actions as key hints, in order. `Enter` runs the first (so it leads the first hint,
-    /// beside the action's own key if it has one: "Enter · T research"); the rest show their own
+    /// The actions as key hints, in order. `Ins` runs the first (so it leads the first hint,
+    /// beside the action's own key if it has one: "Ins · T research"); the rest show their own
     /// key, and one with no key can only be clicked, so it has no hint here.
     pub fn key_hints(&self) -> Vec<KeyHint> {
         self.actions
@@ -139,8 +139,8 @@ impl Notice {
             .enumerate()
             .filter_map(|(i, action)| {
                 let key = match (i, action.key()) {
-                    (0, Some(own)) => format!("Enter · {own}"),
-                    (0, None) => "Enter".to_owned(),
+                    (0, Some(own)) => format!("Ins · {own}"),
+                    (0, None) => "Ins".to_owned(),
                     (_, Some(own)) => own.to_owned(),
                     (_, None) => return None,
                 };
@@ -331,7 +331,7 @@ mod tests {
     }
 
     #[test]
-    fn the_actions_are_key_hints_with_enter_on_the_first() {
+    fn the_actions_are_key_hints_with_ins_on_the_first() {
         let at = Pos::new(3, 4);
         let mut n = on();
         n.push(
@@ -349,9 +349,9 @@ mod tests {
             .collect();
         let pair = |k: &str, l| (k.to_owned(), l);
         assert_eq!(hints[0], []);
-        assert_eq!(hints[1], [pair("Enter", "jump")]);
-        assert_eq!(hints[2], [pair("Enter · T", "research")]);
-        assert_eq!(hints[3], [pair("Enter", "jump"), pair("M", "trade")]);
+        assert_eq!(hints[1], [pair("Ins", "jump")]);
+        assert_eq!(hints[2], [pair("Ins · T", "research")]);
+        assert_eq!(hints[3], [pair("Ins", "jump"), pair("M", "trade")]);
     }
 
     #[test]

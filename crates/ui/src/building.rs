@@ -427,4 +427,60 @@ mod tests {
         assert_eq!(app.ui.screen, None);
         assert_eq!(app.ui.building, None);
     }
+
+    /// A "Research done" notice up (#1111) with the tech's button: it is the map's `Enter` and
+    /// `R` it must not take.
+    fn with_notice(app: &mut App) {
+        use crate::alerts::Kind;
+        use crate::notice::NoticeAction;
+        app.ui.alerts.notices_mut().set_on(true);
+        let face = ("Research done: Mining".to_owned(), Vec::new());
+        app.ui.alerts.notices_mut().push(
+            (Kind::Tech, 1),
+            face,
+            vec![NoticeAction::OpenResearch],
+            None,
+        );
+    }
+
+    #[test]
+    fn a_notice_up_leaves_enter_and_r_to_the_map() {
+        let mut app = App::new(Session::new(7, Nation::Earth, 64, 64), (120, 40));
+        let at = put(&mut app.session, "workshop");
+        // Enter selects whoever is on the tile, with a notice up as without one.
+        let id = app.session.world.units[0].id;
+        let unit = app.session.world.units.iter_mut().find(|u| u.id == id).unwrap();
+        unit.pos = at;
+        with_notice(&mut app);
+        app.ui.cursor = at;
+        app.act(Action::Confirm);
+        assert_eq!(app.ui.screen, None, "Enter did not open research");
+        assert_eq!(app.ui.selected, Some(id), "Enter selected the settler");
+        assert!(app.ui.alerts.notices().any(), "and the notice is still up");
+        // R then opens the building's recipes, the unit still selected.
+        app.act(Action::NextRecipe);
+        assert_eq!(app.ui.screen, Some(Screen::Building), "R opened the recipe list");
+    }
+
+    #[test]
+    fn r_opens_the_recipes_with_a_building_selected_by_cursor_and_enter() {
+        let mut app = App::new(Session::new(7, Nation::Earth, 64, 64), (120, 40));
+        let at = put(&mut app.session, "workshop");
+        with_notice(&mut app);
+        app.ui.cursor = at;
+        app.act(Action::Confirm);
+        assert_eq!(app.ui.screen, Some(Screen::Building), "Enter on an empty workshop opens it");
+        app.act(Action::Cancel);
+        app.act(Action::NextRecipe);
+        assert_eq!(app.ui.screen, Some(Screen::Building));
+    }
+
+    #[test]
+    fn ins_runs_the_notices_button_and_takes_it_down() {
+        let mut app = App::new(Session::new(7, Nation::Earth, 64, 64), (120, 40));
+        with_notice(&mut app);
+        app.act(Action::ActOnNotice);
+        assert_eq!(app.ui.screen, Some(Screen::Research));
+        assert!(!app.ui.alerts.notices().any());
+    }
 }

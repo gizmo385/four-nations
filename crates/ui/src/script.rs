@@ -159,6 +159,7 @@ fn named_key(name: &str) -> Result<KeyEvent, String> {
         "end" => KeyCode::End,
         "bs" | "backspace" => KeyCode::Backspace,
         "del" | "delete" => KeyCode::Delete,
+        "ins" | "insert" => KeyCode::Insert,
         "lt" => KeyCode::Char('<'),
         "gt" => KeyCode::Char('>'),
         f if f.starts_with('f') && f.len() > 1 && f[1..].bytes().all(|b| b.is_ascii_digit()) => {

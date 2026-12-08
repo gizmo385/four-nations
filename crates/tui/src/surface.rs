@@ -2893,6 +2893,7 @@ pub(crate) fn key_token(key: KeyEvent) -> String {
         KeyCode::End => "<end>".to_owned(),
         KeyCode::Backspace => "<bs>".to_owned(),
         KeyCode::Delete => "<del>".to_owned(),
+        KeyCode::Insert => "<ins>".to_owned(),
         KeyCode::F(n) => format!("<f{n}>"),
         other => format!("<{other:?}>"),
     }

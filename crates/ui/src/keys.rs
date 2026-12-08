@@ -66,6 +66,9 @@ pub enum Action {
     Follow,
     /// `Del`: takes down the newest corner notice (#945), where the frontend draws them.
     DismissNotice,
+    /// `Ins`: runs the newest corner notice's first button (jump, show, open research). It was
+    /// `Enter` (#945), which took the key from the map whenever a notice was up (#1111).
+    ActOnNotice,
     /// `T`: the research screen.
     ShowResearch,
     /// `L` and `?`: the message log and the key help.
@@ -579,6 +582,7 @@ fn build() -> Vec<Entry> {
     // The corner notices (#945, #962): in no hint bar and not in the key help (the help screen is
     // full, and a notice's own last line names the key: "Del ✕").
     add(&[], &[Action::DismissNotice], "Delete", "dismiss notice", None);
+    add(&[], &[Action::ActOnNotice], "Insert", "act on notice", None);
     add(&[Mode::Map], &[Action::Cancel], "Esc", "close", help(units, "Deselect, or open the menu"));
     add(
         &[Mode::Map],
