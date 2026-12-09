@@ -20,7 +20,7 @@ Keep this list in step when you add a doc or change a status.
 - [tool-pickers.md](tool-pickers.md): tools that need a choice open a list; one Remove tool
 - [horizons-phase-2.md](horizons-phase-2.md): research horizons phase 2, routes, outposts, beasts and canals
 - [horizons-phase-4.md](horizons-phase-4.md): research horizons phase 4, schools (one fork per nation, item costs, the 1,000 tier)
-- [pacing.md](pacing.md), [late-tree.md](late-tree.md), [endgame.md](endgame.md), [difficulty.md](difficulty.md), [harm.md](harm.md), [floods.md](floods.md): pacing, progression and pressure
+- [pacing.md](pacing.md), [late-tree.md](late-tree.md), [endgame.md](endgame.md), [difficulty.md](difficulty.md), [harm.md](harm.md), [floods.md](floods.md), [water.md](water.md): pacing, progression and pressure
 - [embark.md](embark.md), [cartography.md](cartography.md): starting a settlement, charting scrolls
 - [horizons-phase-3.md](horizons-phase-3.md): research horizons phase 3, trade techs and scribing
 - [horizons-phase-5.md](horizons-phase-5.md): research horizons phase 5, great ruins and the lost-teachings draft
