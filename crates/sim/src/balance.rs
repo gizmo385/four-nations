@@ -1059,9 +1059,9 @@ mod tests {
             card.care.deaths,
             card.care.close_calls,
         );
-        // 169.175 before #1009, whose Avatar milestone weighs 0.5 more (14.5) and is unmet here;
+        // 167.019 before #372 gave Earth the Terrace; 169.175 before #1009, whose Avatar milestone weighs 0.5 more (14.5) and is unmet here;
         // 163.341 before #486 halved wild fruit and fish.
-        assert_eq!(got, (167.019, 0.167, 0, 0), "{card:#?}");
+        assert_eq!(got, (166.236, 0.1662, 0, 0), "{card:#?}");
     }
 
     /// `par` is the same run `run_economy_scored` makes for the same start and length.

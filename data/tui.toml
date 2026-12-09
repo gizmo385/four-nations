@@ -671,6 +671,12 @@ glyph = "≈"
 ascii = "="
 fg = [120, 190, 230]
 
+# The Terrace (#372): Earth's banked ground; speeds up farm plots right beside it.
+[building.terrace]
+glyph = "▥"
+ascii = "z"
+fg = [176, 150, 110]
+
 # The Healing Hut (#375): hurt settlers rest and mend inside.
 [building.healing_hut]
 glyph = "✚"

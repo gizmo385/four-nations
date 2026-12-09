@@ -22,7 +22,7 @@
 │   Ring Gate        4 Stone, 2 Wood            1x1   Agrarian Ring                                                    │
 │   Metal Rail       1 Metal, 1 Stone           1x1   Metal City                                                       │
 │   Earth Tent       4 Stone                    1x1   Earth Tents                                                      │
-│                                                                                                                      │
+│   Terrace          4 Stone                    1x1   Earth Shaping                                                    │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
