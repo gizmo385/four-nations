@@ -495,6 +495,13 @@ footprint = [2, 2]
 [building.power]
 radius = 3
 boost = 1.5
+# It burns wood (#433, docs/design/late-tree.md, owner question 4): no power while the bunker is
+# empty, and a log a minute only while a powered building in reach is being worked. That gives
+# Fire's midgame wood surplus a use, and makes the fuel-free Lightning Station a real step up.
+[building.fuel]
+item = "wood"
+bunker = 10
+per_minute = 1.0
 [[building.cost]]
 item = "brick"
 count = 10
