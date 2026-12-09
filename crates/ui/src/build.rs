@@ -355,6 +355,22 @@ pub fn describe_error(session: &Session, e: CommandError) -> String {
             let title = session.defs.mastery.title(nation, rank);
             format!("needs {} {title}", crate::text::article(title))
         }
+        // Asked of one settler (#367): name them, and the rank they lack if that is why.
+        CommandError::Bend(BendError::CantCast { caster, ability }) => {
+            let world = &session.world;
+            let def = session.defs.ability(ability);
+            let Some(unit) = world.units.iter().find(|u| u.id == caster) else {
+                return "that settler is gone".to_owned();
+            };
+            let held = world.rank_of(unit, &session.defs).rank;
+            match def.rank {
+                Some(rank) if def.of_nation(world.nation_of(unit)) && held < rank => {
+                    let title = session.defs.mastery.title(def.nation, rank);
+                    format!("{} isn't {} {title}", unit.name, crate::text::article(title))
+                }
+                _ => format!("{} can't bend {}", unit.name, def.name),
+            }
+        }
         other => other.to_string(),
     }
 }

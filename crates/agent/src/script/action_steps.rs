@@ -148,6 +148,7 @@ mod tests {
                 to: Coord { x: 0, y: 0 },
                 standing: false,
                 ability: None,
+                caster: None,
             },
             ActionStep::Build {
                 building: "Bed".into(),

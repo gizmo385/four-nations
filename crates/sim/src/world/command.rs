@@ -36,6 +36,11 @@ pub enum Command {
     /// Designate a bend: a unit with enough chi walks to the tile, channels the ability and
     /// spends the chi when it completes.
     Bend { ability: AbilityId, pos: Pos },
+    /// Designate a bend asked of one unit (#367; docs/design/bending.md, "More abilities and the
+    /// route to mastery"): only `caster` may claim it while it lives, when its chi covers the
+    /// cost, and its needs still come first. Refused if `caster` can't cast `ability` at all.
+    /// Its own variant rather than a field on `Bend`, so every log and save stays as it was.
+    BendFor { ability: AbilityId, pos: Pos, caster: UnitId },
     /// Withdraw a bend designation. Channeling already done is lost.
     CancelBend { pos: Pos },
     /// Designate a building: a unit hauls its cost to the tile and constructs it
@@ -268,6 +273,9 @@ impl World {
             Command::SetResearch { tech } => self.set_research(tech, defs)?,
             Command::ClearResearch => self.clear_research(defs)?,
             Command::Bend { ability, pos } => self.designate_bend(ability, pos, defs).map(drop)?,
+            Command::BendFor { ability, pos, caster } => {
+                self.designate_bend_for(ability, pos, caster, defs)?
+            }
             Command::CancelBend { pos } => self.cancel_bend(pos, defs)?,
             Command::DesignateBuild { pos, building } => {
                 self.designate_build(pos, building, defs).map(drop)?

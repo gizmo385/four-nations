@@ -492,6 +492,7 @@ fn tool_section(
         cursor: ui.cursor,
         repeating: ui.repeating,
         choice: ui.choice,
+        caster: ui.bend_caster(session),
         marked: ui.marked_now(),
         list: ui.tool_list,
     };

@@ -180,6 +180,10 @@ pub enum BendError {
     AlreadyDesignated,
     /// There is no bend designation on that tile to cancel.
     NotDesignated,
+    /// The unit a bend was asked of (`Command::BendFor`, #367) is gone, or can't cast this
+    /// ability at all: another nation's, a tech not learned, or a rank it doesn't hold. A
+    /// frontend with `Defs` names both ("Jee isn't an Earthbending Master").
+    CantCast { caster: UnitId, ability: AbilityId },
 }
 
 impl std::fmt::Display for BendError {
@@ -192,6 +196,7 @@ impl std::fmt::Display for BendError {
             Self::InvalidTarget(why) => f.write_str(why),
             Self::AlreadyDesignated => f.write_str("already designated"),
             Self::NotDesignated => f.write_str("not designated"),
+            Self::CantCast { .. } => f.write_str("that settler can't cast this"),
         }
     }
 }
@@ -403,6 +408,17 @@ impl World {
         })
     }
 
+    /// The unit the bend designated on `pos` is asked of (`Command::BendFor`, #367), while that
+    /// unit lives: for the cursor's "for Jee". `None` for an open bend, or no bend there.
+    pub fn bend_caster_at(&self, pos: Pos) -> Option<UnitId> {
+        let r = self
+            .jobs
+            .iter()
+            .find(|j| matches!(j.kind, JobKind::Bend { pos: p, .. } if p == pos))?
+            .reserved_for?;
+        self.units.iter().any(|u| u.id == r).then_some(r)
+    }
+
     /// Every wet tile with the seconds until it dries, in position order. A tile in two patches
     /// stays wet for the longer. Water tiles and rock don't get wet, so a patch at the shore
     /// shows only its dry-land part.
@@ -531,6 +547,29 @@ impl World {
             self.take_haul_job(pos);
         }
         Ok(id)
+    }
+
+    /// Designates `ability` on `pos` for `caster` alone (#367): `designate_bend`'s own checks,
+    /// after making sure `caster` lives and could cast it. A joint bend needs a caster of each
+    /// nation, so it can't be asked of one.
+    pub(super) fn designate_bend_for(
+        &mut self,
+        ability: AbilityId,
+        pos: Pos,
+        caster: UnitId,
+        defs: &Defs,
+    ) -> Result<(), BendError> {
+        self.check_ability(ability, defs)?;
+        let can = self.units.iter().find(|u| u.id == caster).is_some_and(|u| {
+            !u.is_beast() && !defs.ability(ability).is_joint() && self.can_cast(u, ability, defs)
+        });
+        if !can {
+            return Err(BendError::CantCast { caster, ability });
+        }
+        let id = self.designate_bend(ability, pos, defs)?;
+        let idx = self.job_index(id).expect("just added");
+        self.jobs[idx].reserved_for = Some(caster);
+        Ok(())
     }
 
     /// Withdraws the bend designation on `pos`. Channeling done on it is lost. A Wind Carry or
@@ -1713,6 +1752,8 @@ impl World {
 
 #[cfg(test)]
 mod air_tests;
+#[cfg(test)]
+mod ask_tests;
 #[cfg(test)]
 mod build_tests;
 #[cfg(test)]

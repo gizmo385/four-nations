@@ -175,6 +175,13 @@ impl World {
     /// slot of the unit's own nation, for a joint bend (#759), and never for the Avatar or a
     /// unit of neither nation.
     pub(super) fn job_open_to(&self, job: &Job, i: usize, defs: &Defs) -> bool {
+        // A bend asked of one unit (#367) is theirs alone while they live.
+        if let Some(r) = job.reserved_for
+            && r != self.units[i].id
+            && self.units.iter().any(|u| u.id == r)
+        {
+            return false;
+        }
         if !job.joint {
             return job.claimed_by.is_none();
         }

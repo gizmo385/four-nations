@@ -1455,6 +1455,7 @@ fn the_section_previews_the_rectangle_then_says_what_was_marked() {
         to: a.ui.cursor,
         repeating: false,
         choice: None,
+        caster: None,
     };
     let report = fn_ui::tools::preview_order(&a.session, order);
     run(&mut a, "<enter>");

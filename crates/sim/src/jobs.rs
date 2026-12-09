@@ -682,6 +682,11 @@ pub struct Job {
     /// The second slot's caster, for a `joint` job.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub partner: Option<UnitId>,
+    /// The one unit a bend is asked of (`Command::BendFor`, #367): while it is alive, nobody
+    /// else may claim the job, and it waits for that unit's chi like any claim. Once that unit
+    /// is gone the job is open to everyone again. `None` for every other job.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reserved_for: Option<UnitId>,
 }
 
 impl Job {

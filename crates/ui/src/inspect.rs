@@ -50,8 +50,8 @@ fn clock(secs: f32) -> String {
 
 /// "Lit: 12m 03s left" for a flame on `tile`, "Earth Tent: 12m 03s left" for a shelter (#362, by
 /// the ability that lit it, same as the TUI's own glyph for it), or "Wet: sprouts in 3m 20s" for
-/// a watered one, "Needs an Air bender" for a joint bend still short of a caster (#759). `None` for
-/// anything else.
+/// a watered one, "Needs an Air bender" for a joint bend still short of a caster (#759), or
+/// "Raise Earth for Jee" for a bend asked of one settler (#367). `None` for anything else.
 pub fn bending_status_line(world: &World, defs: &Defs, tile: Pos) -> Option<String> {
     if let Some(flame) = world.flames().into_iter().find(|f| f.pos == tile) {
         // Hearthflame, and a save from before the split (`ability` is `None`), keep today's
@@ -65,6 +65,13 @@ pub fn bending_status_line(world: &World, defs: &Defs, tile: Pos) -> Option<Stri
     // A joint bend (Call Rain, #759) designated here, still short of a caster.
     if let Some(nation) = world.joint_missing(tile, defs) {
         return Some(crate::text::needs_bender(nation));
+    }
+    // A bend asked of one settler (#367), while they live.
+    if let Some(caster) = world.bend_caster_at(tile)
+        && let Some((ability, _)) = world.bend_designations().find(|&(_, p)| p == tile)
+        && let Some(unit) = world.units.iter().find(|u| u.id == caster)
+    {
+        return Some(format!("{} for {}", defs.ability(ability).name, unit.name));
     }
     let (_, left) = world.wet_tiles().into_iter().find(|(p, _)| *p == tile)?;
     Some(format!("Wet: sprouts in {}", clock(left)))
