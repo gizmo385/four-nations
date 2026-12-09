@@ -189,7 +189,7 @@ chi_regen = 2.0
 # - rise:        land floods only up to this many elevation units (0-255 over the map) above
 #                the water it spreads from.
 # - barriers:    finished buildings that hold the water back as solid buildings do: it neither
-#                enters nor passes their tiles (#136's flood barrier goes here).
+#                enters nor passes their tiles (#136's flood barrier).
 
 [flood]
 season = "spring"
@@ -200,4 +200,4 @@ range = 24
 radius = 8
 spread = 3
 rise = 3
-barriers = []
+barriers = ["flood_barrier"]

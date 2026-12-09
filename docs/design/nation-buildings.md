@@ -145,8 +145,8 @@ buildings through their techs' unlocks (no `if nation` anywhere).
   already, so it shortens the gate's 32-ore bill without trivialising the hunt. Recipe output
   isn't a harvest, so it doesn't add to the "Ore mined" tally, the same way Metalbend's metal
   doesn't.
-- **Not now:** the flood barrier stays with #136 and floods (#199), and Earth reaches 11 kinds
-  when it lands.
+- **Since:** the Flood Barrier (#136) landed with floods (#199): a walkable levee under
+  `earthen_walls` that stops a spring flood (docs/design/floods.md).
 
 ### Water: heal, fish through winter, restore chi
 

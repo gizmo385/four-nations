@@ -1059,9 +1059,9 @@ mod tests {
             card.care.deaths,
             card.care.close_calls,
         );
-        // 166.236 before #431 gave pottery the Cistern; 167.019 before #372 gave Earth the Terrace; 169.175 before #1009, whose Avatar milestone weighs 0.5 more (14.5) and is unmet here;
+        // 165.573 before #136 gave Earth the Flood Barrier; 166.236 before #431 gave pottery the Cistern; 167.019 before #372 gave Earth the Terrace; 169.175 before #1009, whose Avatar milestone weighs 0.5 more (14.5) and is unmet here;
         // 163.341 before #486 halved wild fruit and fish.
-        assert_eq!(got, (165.573, 0.1656, 0, 0), "{card:#?}");
+        assert_eq!(got, (165.004, 0.165, 0, 0), "{card:#?}");
     }
 
     /// `par` is the same run `run_economy_scored` makes for the same start and length.

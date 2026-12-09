@@ -268,6 +268,21 @@ passable = false
 item = "stone"
 count = 3
 
+# The Flood Barrier (#136, docs/design/floods.md, "How a barrier blocks it"): a low earthen
+# levee. Settlers walk over it, unlike the Earth Wall, but a spring flood (#199) stops at it: it
+# is listed in `[flood].barriers` (data/seasons.toml), so the water neither enters nor passes its
+# tile. A line of them between the river and the fields keeps the fields dry. Cost and work are
+# the Earth Wall's, a placeholder pending a balance pass.
+[[building]]
+id = "flood_barrier"
+name = "Flood Barrier"
+verb = "Raise"
+work = 20.0
+passable = true
+[[building.cost]]
+item = "stone"
+count = 3
+
 # One tile of track, unlocked by `earth_rail` (data/research.toml). Rail is for hauling: a unit
 # carrying a stack runs twice as fast between two tiles of it, so a line of rail from the quarry
 # to the stockpile halves the trips' walking. Cost and work are placeholders, per tile, pending a

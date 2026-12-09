@@ -99,7 +99,7 @@ written as `field ×N`.
 | id | Cost | Prereqs | Unlocks |
 |---|---|---|---|
 | `earth_shaping` | 60 | stoneworking | level/raise-terrain designation; earthworks ×1.2 |
-| `earthen_walls` | 120 | earth_shaping, masonry | earth wall (built, #25); flood barrier and terraces (not yet: nothing for them to do); construction ×1.25 |
+| `earthen_walls` | 120 | earth_shaping, masonry | earth wall (built, #25); Flood Barrier (a walkable levee that stops spring floods, #136, docs/design/floods.md); construction ×1.25 |
 | `tunneling` | 120 | earth_shaping | ability: Bore Tunnel, a walkable tunnel through mountain tiles; minerals beside a tunnel yield more ("Tunneling" below, #132) |
 | `earth_rail` | 250 | earthen_walls | rail building: Ba Sing Se–style track that carts run along (#135, "Rail" below); carry_capacity ×1.25 |
 | `seismic_sense` | 250 | tunneling | ability: Seismic Sense, uncovers the gold seams buried in the rock within a radius ("Seismic sense" below, #133) |
@@ -109,7 +109,7 @@ Earth content pass (#25): only `earthen_walls` unlocked a concrete thing then (t
 building). `earth_shaping` is modifier-only for now (Raise Earth already
 scales with earthworks). `tunneling` unlocks Bore
 Tunnel since #132, `seismic_sense` unlocks Seismic Sense since #133 (both below), and
-`metalbending` unlocks Metalbend since #134 (below). Rail was added by #135 (below), and the flood barrier and terraces are #136.
+`metalbending` unlocks Metalbend since #134 (below). Rail was added by #135 (below). The Flood Barrier came with floods in #136; the terrace moved to `earth_shaping` (#372).
 `crates/sim/tests/research_earth.rs` keeps that list honest. No costs or multipliers changed:
 with the pacing assumptions above (one scholar from minute 5, two from 15, three from 40, each
 two-thirds effective), an Earth settlement has about 1000 points at minute 60 and the whole tree

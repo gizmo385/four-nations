@@ -57,7 +57,8 @@ fn the_bundled_flood_is_spring_rare_and_short() {
     assert!(f.chance > 0.0 && f.chance < 0.5, "rare: {}", f.chance);
     assert_eq!(f.first_year, 2, "a new settlement gets a year");
     assert!(f.minutes <= 5.0, "a few minutes: {}", f.minutes);
-    assert!(f.barriers.is_empty(), "#136 adds the flood barrier");
+    let barrier = defs.building_id("flood_barrier").unwrap();
+    assert_eq!(f.barriers, [barrier], "#136's flood barrier");
 }
 
 #[test]
@@ -68,7 +69,7 @@ fn bad_flood_data_is_refused() {
         ("chance = 0.35", "chance = 1.5", "chance must be 0 to 1"),
         ("first_year = 2", "first_year = 0", "first_year"),
         ("minutes = 3.0\nrange", "minutes = 30.0\nrange", "flood.minutes"),
-        ("barriers = []", "barriers = [\"moat\"]", "unknown building"),
+        ("barriers = [\"flood_barrier\"]", "barriers = [\"moat\"]", "unknown building"),
     ] {
         let bad = seasons.replacen(from, to, 1);
         assert_ne!(bad, seasons, "{from}");
@@ -192,4 +193,21 @@ fn crops_on_flooded_land_wait() {
     w.rise(&FloodDef { range: 10, radius: 0, ..def(&defs) }, &mut rng, &defs);
     assert!(w.is_flooded(at(6, 4)));
     assert_eq!(w.crop_growth_rate(at(6, 4), &defs), 0.0);
+}
+
+/// #136: a line of Flood Barriers, which settlers walk over, keeps the land behind it dry.
+#[test]
+fn a_line_of_flood_barriers_keeps_the_fields_behind_it_dry() {
+    let defs = Defs::bundled();
+    let id = defs.building_id("flood_barrier").unwrap();
+    let b = defs.building(id);
+    assert!(b.passable, "a levee, not a wall");
+    assert_eq!((b.footprint, b.unlocked_by), ((1, 1), defs.tech_id("earthen_walls")));
+    let mut w = world(1, &defs);
+    for y in 0..8 {
+        w.put_building(Footprint::single(at(6, y)), id, &defs);
+    }
+    assert_eq!(columns(&w.flood_reach(at(4, 4), &def(&defs))), [1, 2, 3, 5], "6 and 7 dry");
+    let rules = w.rules.clone();
+    assert!(path::find(&w.map, at(10, 4), at(5, 4), &rules).is_some(), "people still cross it");
 }
