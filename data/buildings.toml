@@ -897,6 +897,29 @@ count = 6
 item = "tool"
 count = 2
 
+# --- Water: the Spirit Oasis (issue #202) ---
+# Unlocked by `spirit_oasis`, Water's 500-point capstone (docs/design/nation-buildings.md, "Spirit
+# Oasis"; docs/design/late-tree.md, "The capstones"): a pool where Tui and La's spirits gather.
+# Settlers within 4 tiles regain chi twice as fast, awake or asleep, through the same
+# `[building.aura]` the High Temple uses (the best aura in reach wins; two don't stack). Radius
+# 4 and 2x are placeholders until #358 settles how chi and mastery pace together.
+[[building]]
+id = "spirit_oasis"
+name = "Spirit Oasis"
+verb = "Build"
+work = 120.0
+passable = false
+footprint = [2, 2]
+[building.aura]
+radius = 4
+chi_regen = 2.0
+[[building.cost]]
+item = "stone"
+count = 20
+[[building.cost]]
+item = "tool"
+count = 2
+
 # Paving's road (docs/design/horizons-phase-1.md): one stone a tile, laid in lines like rail.
 # Every straight step along it costs 6 on the 10-unit step grid (1.6x), and unlike rail it runs
 # diagonally too: a diagonal step between two road tiles costs 9 (#1066). At 1.25 (a step of 8) an

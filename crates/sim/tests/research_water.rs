@@ -10,8 +10,8 @@ const MINUTE: u64 = 600; // ticks
 
 /// Every Water branch tech either unlocks a concrete building, job or ability, or is listed
 /// here with the reason it doesn't. A tech that gains an unlock must leave this list.
-const NO_CONCRETE_UNLOCK: &[(&str, &str)] =
-    &[("spirit_oasis", "modifier-only: needs chi and mood regeneration (#127)")];
+/// Empty since the Spirit Oasis (#202).
+const NO_CONCRETE_UNLOCK: &[(&str, &str)] = &[];
 
 #[test]
 fn every_water_branch_tech_unlocks_something_or_says_why_not() {

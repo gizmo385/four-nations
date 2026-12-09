@@ -1402,7 +1402,7 @@ mod tests {
         // Today's bundled counts, so a content change that moves these is visible in review.
         assert_eq!(
             reachable_counts(),
-            [(Nation::Air, 12), (Nation::Water, 13), (Nation::Earth, 14), (Nation::Fire, 13)]
+            [(Nation::Air, 12), (Nation::Water, 14), (Nation::Earth, 14), (Nation::Fire, 13)]
         );
     }
 

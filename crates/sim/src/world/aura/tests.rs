@@ -137,3 +137,33 @@ fn a_landmark_is_one_per_settlement_and_never_comes_down() {
     let e = w.apply(Command::Deconstruct { pos: at(2, 3) }, &defs).unwrap_err();
     assert_eq!(e.to_string(), "A landmark stays");
 }
+
+/// Water's Spirit Oasis (#202), on real data: unlocked by `spirit_oasis`, and a settler within 4
+/// tiles of it regains chi twice as fast as one far from it.
+#[test]
+fn the_spirit_oasis_restores_chi_twice_as_fast_nearby() {
+    let defs = Defs::bundled();
+    let oasis = defs.building_id("spirit_oasis").unwrap();
+    assert_eq!(defs.building(oasis).unlocked_by, defs.tech_id("spirit_oasis"));
+    let after = |near: bool| {
+        let mut w = World::with_map(1, field(40, 20), Nation::Water, &[at(5, 5)], &defs);
+        if near {
+            // Its footprint is (8, 8) to (9, 9): (5, 5) is 3 tiles off, inside the reach of 4.
+            w.put_building(Footprint::new(at(8, 8), 2, 2), oasis, &defs);
+        }
+        w.units[0].chi = 0.0;
+        for _ in 0..600 {
+            w.tick_needs(&defs);
+        }
+        w.units[0].chi
+    };
+    let (far, near) = (after(false), after(true));
+    assert!(far > 0.0, "chi returns on its own");
+    assert!((near - 2.0 * far).abs() < 1e-3, "{near} vs {far}");
+
+    // Five tiles off, it is out of reach.
+    let mut w = World::with_map(1, field(40, 20), Nation::Water, &[at(5, 5)], &defs);
+    w.put_building(Footprint::new(at(10, 10), 2, 2), oasis, &defs);
+    assert_eq!(w.aura_at(at(5, 5), &defs).chi_regen, 1.0);
+    assert_eq!(w.aura_at(at(6, 6), &defs).chi_regen, 2.0);
+}
