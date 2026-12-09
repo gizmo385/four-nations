@@ -235,6 +235,7 @@ pub(crate) fn describe_blocker(session: &Session, at: Pos, why: Blocker) -> Stri
         },
         Blocker::Site => "a building is already planned there".into(),
         Blocker::Stockpile => "on a stockpile".into(),
+        Blocker::Bend => "a bend is designated there".into(),
         Blocker::Terrain => match tile.map(|t| t.terrain) {
             Some(Terrain::Mountain) => "on a mountain".into(),
             Some(Terrain::Ford) => "on a ford".into(),
@@ -780,6 +781,27 @@ pub fn building_detail(session: &Session, id: BuildingId) -> BuildingDetail {
         effects.push(format!("Irrigates plots within {} tiles", a.irrigation_radius));
         effects.push("People drink beside it".to_owned());
     }
+    // A Cistern (#431): a small store of drinking water that refills with the seasons.
+    if let Some(d) = &def.drink {
+        let fresh = if d.fresh { "fresh " } else { "" };
+        effects.push(format!("People drink {fresh}water beside it: holds {} drinks", d.capacity));
+        // The seasons it refills in, in the calendar's order: "spring, summer and autumn".
+        let seasons: Vec<String> = session
+            .defs
+            .seasons
+            .seasons
+            .iter()
+            .filter(|s| d.refill_per_minute.get(&s.id).is_some_and(|&r| r > 0.0))
+            .map(|s| s.name.to_lowercase())
+            .collect();
+        effects.push(match seasons.split_last() {
+            None => "A small store that never refills".to_owned(),
+            Some((last, [])) => format!("A small store: refills with the rain in {last}"),
+            Some((last, rest)) => {
+                format!("A small store: refills with the rain in {} and {last}", rest.join(", "))
+            }
+        });
+    }
     // A beast's home (the Stable, the Den): the nation's own beast and what it costs to keep.
     let beast = session
         .defs
@@ -1201,6 +1223,21 @@ mod tests {
         assert_eq!(report.materials, "Materials: 0/5 Wood");
         assert_eq!(report.work, "Work: 0s of 20s");
         assert_eq!(built_name(&earth, pos), None);
+    }
+
+    /// The Cistern's modal lines read as a small drinking store that refills with the seasons
+    /// (#431).
+    #[test]
+    fn the_cistern_reads_as_a_small_store_that_refills_with_the_seasons() {
+        let s = session(Nation::Water);
+        let effects = building_detail(&s, s.defs.building_id("cistern").unwrap()).effects;
+        assert_eq!(
+            effects,
+            [
+                "People drink fresh water beside it: holds 10 drinks",
+                "A small store: refills with the rain in spring, summer and autumn",
+            ],
+        );
     }
 
     /// The phase-2 buildings' modal lines read as the design doc writes them (#698).

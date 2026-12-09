@@ -72,6 +72,10 @@ pub struct Building {
     /// An outpost's pantry (`BuildingDef::outpost`, `outpost.rs`): empty when it finishes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) pantry: Option<Pantry>,
+    /// A Cistern's water, in thousandths of a drink (`BuildingDef::drink`, `cistern.rs`, #431):
+    /// full when it finishes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(super) water: Option<u32>,
     /// Its pickers' timer and counts (`BuildingDef::pickers`, `pickers.rs`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(super) pickers: Option<Pickers>,
@@ -190,6 +194,8 @@ pub(super) enum Kind {
     Archive,
     /// A building with an aura (`aura.rs`).
     Aura,
+    /// A Cistern (`cistern.rs`, #431).
+    Drink,
     /// A building a tech's `shelter` upgrade can make keep the cold off (#727, `season.rs`).
     Shelter,
     /// A track that carries power along its run (`power.rs`, #722).
@@ -223,6 +229,7 @@ impl Kind {
             (def.pai_sho.is_some(), Kind::PaiSho),
             (def.archive.is_some(), Kind::Archive),
             (def.aura.is_some(), Kind::Aura),
+            (def.drink.is_some(), Kind::Drink),
             (def.shelter_upgrade.is_some(), Kind::Shelter),
             (def.track.is_some_and(|t| t.power_reach.is_some()), Kind::PowerRail),
             (def.heat_aura_upgrade.is_some(), Kind::HeatAura),
@@ -418,6 +425,7 @@ impl World {
             heat,
             pantry: def.outpost.as_ref().filter(|o| o.pantry > 0).map(|_| Pantry::default()),
             fuel: def.fuel.as_ref().map(|_| Bunker::default()),
+            water: def.drink.as_ref().map(|d| d.capacity * super::cistern::MILLI),
             pickers: def.pickers.as_ref().map(Pickers::new),
             link: None,
             sent: Vec::new(),
@@ -675,6 +683,7 @@ impl World {
                     heat: None,
                     fuel: None,
                     pantry: None,
+                    water: None,
                     pickers: None,
                     link: None,
                     sent: Vec::new(),

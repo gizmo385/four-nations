@@ -1224,14 +1224,16 @@ mod tests {
     #[test]
     fn a_tech_with_no_direct_unlock_names_what_it_is_a_prereq_for() {
         let defs = Defs::bundled();
-        // Pottery grants nothing on its own, but Writing (Fire's Brickmaking, Tea Ceremony) need
-        // it (the issue's evidence: the unlock column used to read "-" with no way to tell it
-        // mattered at all).
-        let pottery = defs.tech_id("pottery").unwrap();
+        // Shelter grants nothing on its own, but later techs need it (the issue's evidence: the
+        // unlock column used to read "-" with no way to tell it mattered at all). Pottery, the
+        // first example here, has unlocked the Cistern since #431.
+        let shelter = defs.tech_id("shelter").unwrap();
         assert_eq!(
-            unlock_summary(&defs, Nation::Fire, pottery, defs.tech(pottery)),
-            "Leads to Writing, Brickmaking, Tea Ceremony"
+            unlock_summary(&defs, Nation::Fire, shelter, defs.tech(shelter)),
+            "Leads to Carpentry"
         );
+        let pottery = defs.tech_id("pottery").unwrap();
+        assert_eq!(unlock_summary(&defs, Nation::Fire, pottery, defs.tech(pottery)), "Cistern");
     }
 
     #[test]

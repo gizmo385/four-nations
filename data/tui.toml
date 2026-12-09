@@ -685,6 +685,12 @@ glyph = "▥"
 ascii = "z"
 fg = [176, 150, 110]
 
+# The Cistern (#431): a rain-fed store of fresh drinking water.
+[building.cistern]
+glyph = "◙"
+ascii = "u"
+fg = [150, 200, 235]
+
 # The Healing Hut (#375): hurt settlers rest and mend inside.
 [building.healing_hut]
 glyph = "✚"

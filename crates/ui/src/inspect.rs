@@ -256,6 +256,10 @@ fn horizons_lines(world: &World, defs: &Defs, anchor: Pos) -> Vec<String> {
     if let Some(p) = world.pickers_at(anchor) {
         lines.push(format!("Picked: {}  Eaten: {}", p.picked, p.eaten));
     }
+    // A Cistern's store (#431): `Water: 6 of 10`.
+    if let Some((have, capacity)) = world.cistern_water(anchor, defs) {
+        lines.push(format!("Water: {have} of {capacity}"));
+    }
     lines.extend(door_line(world, defs, anchor));
     lines.extend(automation_line(world, defs, anchor));
     lines.extend(crate::split::sends_line(world, defs, anchor));
@@ -1706,6 +1710,15 @@ mod tests {
         if s.world.door_walkable(lower_door) {
             assert_eq!(door_line(&s.world, &s.defs, pos), None);
         }
+    }
+
+    /// A Cistern (#431) says how many drinks it holds: `Water: 10 of 10` once finished.
+    #[test]
+    fn a_cistern_says_how_much_water_it_holds() {
+        let mut s = Session::new(7, Nation::Water, 64, 64);
+        let pos = spot(&s);
+        put(&mut s, "cistern", pos);
+        assert!(details(&s, pos).contains(&"Water: 10 of 10".to_owned()), "{:?}", details(&s, pos));
     }
 
     /// The Oil Lamp's bunker (#678, #682): out of fish until filled, then how full it is.

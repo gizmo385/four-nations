@@ -121,7 +121,9 @@ name = "Pottery"
 description = "Fire clay into pots for storing water and grain."
 cost = 60
 prereqs = ["fire_making"]
-# Later: buildings = ["kiln", "granary"], pots
+# The Cistern (#431): pots for storing water. Later, perhaps: a kiln and a granary.
+[tech.unlocks]
+buildings = ["cistern"]
 
 [[tech]]
 id = "carpentry"

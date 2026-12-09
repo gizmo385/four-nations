@@ -19,7 +19,7 @@
 │ ✓ Everyone has a bed                   ██████████       2/2                                                          │
 │                                                                                                                      │
 │ BUILDINGS                                                                                                            │
-│   One of every building                █░░░░░░░░░      1/12                                                          │
+│   One of every building                █░░░░░░░░░      1/13                                                          │
 │                                                                                                                      │
 │ KNOWLEDGE                                                                                                            │
 │   Earth Kingdom branch                 ░░░░░░░░░░       0/6                                                          │
