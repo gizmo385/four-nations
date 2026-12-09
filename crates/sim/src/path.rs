@@ -32,12 +32,12 @@ pub(crate) const STRAIGHT: u32 = 10;
 /// Cost of one diagonal step onto a tile of cost 1 (10 * sqrt(2), rounded).
 pub(crate) const DIAGONAL: u32 = 14;
 
-/// The terrains `MoveRules::terrain_cost` holds: every one but `Tunnel` and `Canal`, whose costs
-/// are fields of their own so saves from before tunnels (#132) and canals (#695), with seven
-/// entries here, still load.
+/// The terrains `MoveRules::terrain_cost` holds: every one but `Tunnel`, `Canal` and `Ice`, whose
+/// costs are fields of their own so saves from before tunnels (#132), canals (#695) and ice
+/// (#366), with seven entries here, still load.
 const TERRAINS: usize = 7;
 
-/// `t`'s entry in `MoveRules::terrain_cost`, or `None` for a tunnel or a canal.
+/// `t`'s entry in `MoveRules::terrain_cost`, or `None` for a tunnel, a canal or ice.
 fn terrain_index(t: Terrain) -> Option<usize> {
     Some(match t {
         Terrain::Water => 0,
@@ -47,7 +47,7 @@ fn terrain_index(t: Terrain) -> Option<usize> {
         Terrain::River => 4,
         Terrain::Lake => 5,
         Terrain::Ford => 6,
-        Terrain::Tunnel | Terrain::Canal => return None,
+        Terrain::Tunnel | Terrain::Canal | Terrain::Ice => return None,
     })
 }
 
@@ -76,6 +76,10 @@ pub struct MoveRules {
     /// saves while it is `None`, so they read as before canals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     canal_cost: Option<u32>,
+    /// What entering ice costs (Water's Ice Bridge, #366): 1, like a ford, for every rules value
+    /// today. Left out of saves while it is 1, so they read as before ice.
+    #[serde(default = "walk", skip_serializing_if = "is_walk")]
+    ice_cost: Option<u32>,
     /// Whether tiles holding a resource (trees, rocks, ...) block movement.
     pub resources_block: bool,
     /// What a straight step between two tiles of track `i + 1` (`TileBuilding::track`) costs, in
@@ -113,10 +117,12 @@ impl Default for MoveRules {
         }
         let tunnel_cost = Terrain::Tunnel.is_walkable().then_some(1);
         let canal_cost = Terrain::Canal.is_walkable().then_some(1);
+        let ice_cost = Terrain::Ice.is_walkable().then_some(1);
         Self {
             terrain_cost,
             tunnel_cost,
             canal_cost,
+            ice_cost,
             resources_block: true,
             track_steps: Vec::new(),
             track_diagonals: Vec::new(),
@@ -132,6 +138,7 @@ impl MoveRules {
         match terrain_index(terrain) {
             Some(i) => self.terrain_cost[i] = cost,
             None if terrain == Terrain::Canal => self.canal_cost = cost,
+            None if terrain == Terrain::Ice => self.ice_cost = cost,
             None => self.tunnel_cost = cost,
         }
         self
@@ -197,6 +204,7 @@ impl MoveRules {
         match terrain_index(terrain) {
             Some(i) => self.terrain_cost[i],
             None if terrain == Terrain::Canal => self.canal_cost,
+            None if terrain == Terrain::Ice => self.ice_cost,
             None => self.tunnel_cost,
         }
     }
@@ -250,7 +258,11 @@ impl MoveRules {
     /// never overestimates. The cheapest passable terrain, or the cheapest track if that is
     /// cheaper.
     fn min_step(&self) -> u32 {
-        let costs = self.terrain_cost.iter().chain([&self.tunnel_cost, &self.canal_cost]).flatten();
+        let costs = self
+            .terrain_cost
+            .iter()
+            .chain([&self.tunnel_cost, &self.canal_cost, &self.ice_cost])
+            .flatten();
         let ground = costs.copied().min().unwrap_or(1) * STRAIGHT;
         let fastest = self.biome_millis.iter().copied().max().unwrap_or(1000).max(1000);
         let ground = (ground * 1000 / fastest).max(1);

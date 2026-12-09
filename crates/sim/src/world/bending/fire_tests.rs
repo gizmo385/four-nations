@@ -62,6 +62,7 @@ fn lit(pos: Pos, until: u64, seek_tiles: u32) -> HeatSource {
         size: [1, 1],
         cooks: true,
         ability: None,
+        keeper: None,
     }
 }
 

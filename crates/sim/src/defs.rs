@@ -46,6 +46,10 @@ pub enum Terrain {
     /// every water rule (drinking, fishing, Water the Land's source), but not walkable, with no
     /// shore. Mapgen never makes one, so no generated map or golden file holds it.
     Canal,
+    /// Sea, river or lake frozen solid by Water's Ice Bridge bend (#366): walkable for good,
+    /// like a ford, but nothing to drink and not open ground (nothing is built or stockpiled on
+    /// it). Mapgen never makes one.
+    Ice,
 }
 
 impl Terrain {
@@ -69,7 +73,10 @@ impl Terrain {
     }
 
     pub fn is_walkable(self) -> bool {
-        matches!(self, Terrain::Coast | Terrain::Land | Terrain::Ford | Terrain::Tunnel)
+        matches!(
+            self,
+            Terrain::Coast | Terrain::Land | Terrain::Ford | Terrain::Tunnel | Terrain::Ice
+        )
     }
 }
 

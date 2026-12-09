@@ -385,7 +385,7 @@ fn classify_block(
             let Some(tile) = map.get(Pos::new(x, y)) else { continue };
             total += 1;
             match tile.terrain {
-                Terrain::Water => sea += 1,
+                Terrain::Water | Terrain::Ice => sea += 1,
                 Terrain::River | Terrain::Ford | Terrain::Canal => river += 1,
                 Terrain::Lake => lake += 1,
                 Terrain::Mountain => mountain += 1,

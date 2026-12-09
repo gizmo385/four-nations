@@ -238,6 +238,7 @@ pub(crate) fn describe_blocker(session: &Session, at: Pos, why: Blocker) -> Stri
         Blocker::Terrain => match tile.map(|t| t.terrain) {
             Some(Terrain::Mountain) => "on a mountain".into(),
             Some(Terrain::Ford) => "on a ford".into(),
+            Some(Terrain::Ice) => "on ice".into(),
             Some(_) => "on water".into(),
             None => why.to_string(),
         },

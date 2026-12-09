@@ -400,6 +400,7 @@ impl World {
             size,
             cooks: true,
             ability: None,
+            keeper: None,
         });
         if heat.is_some() {
             // A building's fire has always taken the place of a flame lit on its anchor.

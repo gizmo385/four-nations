@@ -537,6 +537,7 @@ pub fn tile_glyph(t: &Tile, defs: &Defs) -> char {
         (None, Terrain::Coast) => '.',
         (None, Terrain::Mountain) => '^',
         (None, Terrain::Tunnel) => '_',
+        (None, Terrain::Ice) => '#',
         (None, Terrain::Land) => defs.biome(t.biome).glyph,
     }
 }

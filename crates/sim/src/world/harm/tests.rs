@@ -149,6 +149,7 @@ fn a_sleeper_by_a_campfire_takes_no_exposure_damage() {
         size: [1, 1],
         cooks: true,
         ability: None,
+        keeper: None,
     });
     assert!(w.is_heated(pos));
     for _ in 0..600 {
@@ -174,6 +175,7 @@ fn a_sleeper_under_a_non_cooking_shelter_takes_no_exposure_damage() {
         size: [1, 1],
         cooks: false,
         ability: None,
+        keeper: None,
     });
     for _ in 0..600 {
         w.tick(&defs);

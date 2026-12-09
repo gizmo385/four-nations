@@ -48,7 +48,8 @@ fn clock(secs: f32) -> String {
     format!("{}m {:02}s", secs / 60, secs % 60)
 }
 
-/// "Lit: 12m 03s left" for a flame on `tile`, "Earth Tent: 12m 03s left" for a shelter (#362, by
+/// "Lit: 12m 03s left" for a flame on `tile`, "Eternal Flame: kept by Ran" for an eternal one
+/// (#366), "Earth Tent: 12m 03s left" for a shelter (#362, by
 /// the ability that lit it, same as the TUI's own glyph for it), or "Wet: sprouts in 3m 20s" for
 /// a watered one, "Needs an Air bender" for a joint bend still short of a caster (#759), or
 /// "Raise Earth for Jee" for a bend asked of one settler (#367). `None` for anything else.
@@ -60,6 +61,11 @@ pub fn bending_status_line(world: &World, defs: &Defs, tile: Pos) -> Option<Stri
             Some(def) if def.id != "hearthflame" => def.name.as_str(),
             _ => "Lit",
         };
+        // An eternal flame (#366) has no time left to show: it names its keeper instead.
+        if let Some(keeper) = world.flame_keeper(tile) {
+            let name = world.units.iter().find(|u| u.id == keeper).map(|u| u.name.as_str());
+            return Some(format!("{label}: kept by {}", name.unwrap_or("someone")));
+        }
         return Some(format!("{label}: {} left", clock(flame.seconds_left)));
     }
     // A joint bend (Call Rain, #759) designated here, still short of a caster.
@@ -1959,6 +1965,47 @@ mod tests {
         let line = bending_status_line(&s.world, &s.defs, pos).expect("a lit shelter");
         assert!(line.starts_with("Camp Shelter:"), "{line}");
         assert!(!line.starts_with("Lit:"), "{line}");
+    }
+
+    /// An eternal flame (#366) has no time left to show: its line names its keeper instead.
+    #[test]
+    fn bending_status_line_names_an_eternal_flames_keeper() {
+        let mut s = Session::new(2, Nation::Fire, 48, 32);
+        // Make the first settler a master through a save edit: ranks come only from bends.
+        let nation = s.world.nation_of(&s.world.units[0]);
+        let forms: Vec<String> = s
+            .defs
+            .abilities
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| !a.is_joint() && a.nation == nation && a.rank.is_none())
+            .take(s.defs.mastery.master_forms as usize)
+            .map(|(n, _)| format!("({n}):1"))
+            .collect();
+        let bends = s.defs.mastery.master_bends_for(nation);
+        let text = s.world.save(&s.defs).unwrap();
+        let text = text.replacen(
+            "bends:0,bends_by:{}",
+            &format!("bends:{bends},bends_by:{{{}}}", forms.join(",")),
+            1,
+        );
+        s.world = World::load(&text, &s.defs).unwrap();
+        let master = &s.world.units[0];
+        assert_eq!(s.world.rank_of(master, &s.defs).rank, fn_sim::bending::Rank::Master);
+        let (pos, name) = (master.pos, master.name.clone());
+
+        s.world.units[0].chi = s.defs.chi.max;
+        let ability = s.defs.ability_id("eternal_flame").unwrap();
+        s.apply(Command::Bend { ability, pos }).expect("a unit's own tile validates");
+        for _ in 0..20_000 {
+            s.tick();
+            if s.world.is_lit(pos) {
+                break;
+            }
+        }
+        assert!(s.world.is_lit(pos), "the flame should finish lighting");
+        let line = bending_status_line(&s.world, &s.defs, pos).expect("a lit flame");
+        assert_eq!(line, format!("Eternal Flame: kept by {name}"));
     }
 
     /// A resting wild plant names its regrow time and, once a pick has left it tired, its

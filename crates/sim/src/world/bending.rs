@@ -225,6 +225,11 @@ pub struct BendEvent {
     /// fly it there. `None` for every other effect, and for a bend that failed.
     #[serde(default)]
     pub moved: Option<Moved>,
+    /// Causeway and Ice Bridge (#366): the far end of the line of tiles the bend reshaped, for
+    /// the client to light the whole line. `None` for every other effect, a one-tile reshape, and
+    /// a bend that failed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub end: Option<Pos>,
 }
 
 /// A stack Wind Carry moved: `count` of `item` from the bent tile to the stockpile tile `to`.
@@ -329,8 +334,11 @@ fn scaled_range(range: u32, magnitude: f32) -> u32 {
 /// comes back if the bend is cancelled or fails. Metalbend's own target may be a stockpile tile
 /// instead (#398), which never has a haul job of its own to take over, so this is simply a
 /// no-op there.
+///
+/// Whirlwind (#366, a Wind Carry with a `radius`) blows a whole area rather than one stack, so
+/// its target needn't hold a stack at all and it takes over no haul job.
 fn owns_ground_stack(effect: &Effect) -> bool {
-    matches!(effect, Effect::WindCarry { .. } | Effect::Smelt { .. })
+    matches!(effect, Effect::WindCarry { radius: 0, .. } | Effect::Smelt { .. })
 }
 
 /// Why a `Reshape`'s target isn't one of `from`'s terrains, worded for whichever ability this
@@ -345,6 +353,9 @@ fn reshape_mismatch(from: &[Terrain], terrain: Terrain) -> &'static str {
     }
     if terrain == Terrain::Canal {
         return "already a canal";
+    }
+    if terrain == Terrain::Ice {
+        return "already ice";
     }
     if from.contains(&Terrain::Mountain) {
         return "needs a mountain tile";
@@ -599,6 +610,60 @@ impl World {
     /// so a chain is worked bank outward, one real tile at a time.
     fn has_bank(&self, pos: Pos) -> bool {
         orthogonal(pos).into_iter().any(|p| self.walkable(p))
+    }
+
+    /// Whether a `Reshape` would leave something behind on `pos`, or bury it: a fishing spot, a
+    /// building, a ground stack or a stockpile.
+    fn reshape_blocked(&self, pos: Pos) -> bool {
+        let tile = &self.map[pos];
+        tile.resource.is_some()
+            || tile.building.is_some()
+            || self.ground.contains_key(&pos)
+            || self.zones.contains(&pos)
+    }
+
+    /// The tiles a `Reshape` on `pos` changes, in order from `pos`: just `pos` for a one-tile
+    /// reshape (and for any other effect, nothing). A `line` (Causeway and Ice Bridge, #366)
+    /// runs on from `pos` away from its bank, its first walkable 4-neighbour in N, E, S, W
+    /// order, for up to `line` tiles, and stops at the first tile that isn't one of `from` or
+    /// has something in the way (`reshape_blocked`). The target itself was validated already.
+    fn reshape_line(&self, effect: &Effect, pos: Pos) -> Vec<Pos> {
+        let Effect::Reshape { from, line, .. } = effect else { return Vec::new() };
+        let mut tiles = vec![pos];
+        if *line <= 1 {
+            return tiles;
+        }
+        let Some(bank) = orthogonal(pos).into_iter().find(|&p| self.walkable(p)) else {
+            return tiles;
+        };
+        let (dx, dy) = (pos.x - bank.x, pos.y - bank.y);
+        let mut at = pos;
+        while tiles.len() < *line as usize {
+            at = Pos::new(at.x + dx, at.y + dy);
+            let fits = self.map.get(at).is_some_and(|t| from.contains(&t.terrain));
+            if !fits || self.reshape_blocked(at) {
+                break;
+            }
+            tiles.push(at);
+        }
+        tiles
+    }
+
+    /// The ground stacks a Whirlwind (#366) on `pos` would blow, in `(y, x)` order: every one
+    /// within `radius` tiles (Chebyshev) of it with a stockpile in `reach` that has room for at
+    /// least some of it.
+    fn whirlwind_stacks(&self, pos: Pos, radius: u32, reach: u32, defs: &Defs) -> Vec<Pos> {
+        let mut stacks: Vec<Pos> = self
+            .ground
+            .iter()
+            .filter(|&(&q, stack)| {
+                chebyshev(pos, q) <= radius
+                    && self.stockpile_in_reach(q, stack.item, reach, defs).is_some()
+            })
+            .map(|(&q, _)| q)
+            .collect();
+        stacks.sort_by_key(|q| (q.y, q.x));
+        stacks
     }
 
     /// Whether one of `pos`'s four orthogonal neighbours is a terrain in `source` right now:
@@ -949,9 +1014,11 @@ impl World {
         if let Some(p) = partner {
             self.finish_job(p);
         }
-        let mut moved = None;
+        let (mut moved, mut end) = (None, None);
         let outcome = match self.validate_bend(def, pos, defs) {
             Ok(()) => {
+                // The line is read off the map as it stands before the bend changes it.
+                end = self.reshape_line(&def.effect, pos).last().copied().filter(|&e| e != pos);
                 moved = self.apply_bend(i, ability, def, pos, defs);
                 if let Some(p) = partner {
                     self.spend_bend_chi(p, def, defs);
@@ -980,7 +1047,7 @@ impl World {
             }
         };
         let unit = self.units[i].id;
-        self.log_event(BendEvent { tick: self.tick, unit, ability, pos, outcome, moved });
+        self.log_event(BendEvent { tick: self.tick, unit, ability, pos, outcome, moved, end });
     }
 
     /// Is `pos` an acceptable target for `def` right now? Run when the command is given and
@@ -1079,6 +1146,27 @@ impl World {
             .copied()
     }
 
+    /// Blows the ground stack on `pos`, ignoring carry capacity, to the nearest stockpile tile
+    /// with room within `reach` (Wind Carry, and each stack of a Whirlwind, #366). What doesn't
+    /// fit stays on the ground with a fresh haul job. `None` if there was no stack or no room.
+    fn blow_stack(&mut self, pos: Pos, reach: u32, defs: &Defs) -> Option<Moved> {
+        let stack = self.ground.get(&pos).copied()?;
+        let dest = self.stockpile_in_reach(pos, stack.item, reach, defs)?;
+        let put = stack.count.min(self.room_at(dest, stack.item, defs));
+        self.stored
+            .entry(dest)
+            .and_modify(|s| s.count += put)
+            .or_insert(Stack { item: stack.item, count: put });
+        let rest = stack.count - put;
+        if rest > 0 {
+            self.ground.insert(pos, Stack { item: stack.item, count: rest });
+            self.ensure_haul_job(pos);
+        } else {
+            self.ground.remove(&pos);
+        }
+        Some(Moved { to: dest, item: stack.item, count: put })
+    }
+
     /// Whether unit `i`, standing at its spot for joint bend `idx`, can see the channel run
     /// (#759): the other caster holds the other slot, is at the target and is free of a need.
     /// If the other caster has set the job aside for a need, it loses the slot (progress is
@@ -1137,19 +1225,24 @@ impl World {
         defs: &Defs,
     ) -> Result<(), &'static str> {
         match effect {
-            Effect::Reshape { from, to, source, .. } => {
+            Effect::Reshape { from, to, source, line, .. } => {
                 let tile = &self.map[pos];
                 if !from.contains(&tile.terrain) {
                     return Err(reshape_mismatch(from, tile.terrain));
                 }
                 // A fishing spot, a building, a ground stack or a stockpile (or anything else) on
                 // the tile would be left on the new terrain, or lost under it.
-                if tile.resource.is_some()
-                    || tile.building.is_some()
-                    || self.ground.contains_key(&pos)
-                    || self.zones.contains(&pos)
-                {
+                if self.reshape_blocked(pos) {
                     return Err("something is in the way");
+                }
+                // A line (Causeway, Ice Bridge, #366) runs away from a real bank, so it needs
+                // one: no chaining off a pending designation, which would leave it no direction.
+                if *line > 1 {
+                    return if self.has_bank(pos) {
+                        Ok(())
+                    } else {
+                        Err("needs dry ground beside it")
+                    };
                 }
                 // Carve Canal (#695) names what the target must touch, in place of the bank: that
                 // terrain beside it, or a pending designation of this same bend beside it (the
@@ -1271,7 +1364,19 @@ impl World {
                 }
             }
             // A ground stack with a stockpile tile in reach that could take at least some of it.
-            Effect::WindCarry { range } => {
+            // Whirlwind (#366): any stack in the area that some stockpile in reach could take.
+            Effect::WindCarry { range, radius } if *radius > 0 => {
+                let reach = scaled_range(*range, magnitude);
+                let near = |q: &Pos| chebyshev(pos, *q) <= *radius;
+                if !self.ground.keys().any(near) {
+                    Err("no stacks nearby to blow")
+                } else if self.whirlwind_stacks(pos, *radius, reach, defs).is_empty() {
+                    Err("no stockpile with room in reach")
+                } else {
+                    Ok(())
+                }
+            }
+            Effect::WindCarry { range, .. } => {
                 let Some(stack) = self.ground.get(&pos) else {
                     return Err("needs a stack to blow");
                 };
@@ -1379,24 +1484,32 @@ impl World {
             // the cached regions are stale and idle units should look for jobs that opened up.
             // Boring into a buried seam (#133) strikes it instead: the seam is uncovered and the
             // rock stays, so the miners have something to work from beside it.
+            //
+            // A line (Causeway, Ice Bridge, #366) does the same to every tile of
+            // `reshape_line`, in order out from the bank.
             Effect::Reshape { to, revert_minutes, .. } => {
-                // A cut into walkable ground (Carve Canal) buries whatever lay hidden under it
-                // instead of striking it: the water covers a lost ruin for good.
-                if carves(effect, self.map[pos].terrain) {
-                    self.buried.remove(&pos);
-                } else if self.uncover(pos) {
-                    self.wake_idle();
-                    return None;
+                let mut changed = false;
+                for p in self.reshape_line(effect, pos) {
+                    // A cut into walkable ground (Carve Canal) buries whatever lay hidden under
+                    // it instead of striking it: the water covers a lost ruin for good.
+                    if carves(effect, self.map[p].terrain) {
+                        self.buried.remove(&p);
+                    } else if self.uncover(p) {
+                        continue;
+                    }
+                    if let Some(minutes) = revert_minutes {
+                        let was = self.map[p].terrain;
+                        let at = self.tick + minutes_to_ticks_min1(minutes * magnitude);
+                        let key = (at, p);
+                        let i = self.reverts.partition_point(|r| (r.at, r.pos) <= key);
+                        self.reverts.insert(i, Revert { pos: p, terrain: was, at });
+                    }
+                    self.map[p].terrain = *to;
+                    changed = true;
                 }
-                if let Some(minutes) = revert_minutes {
-                    let was = self.map[pos].terrain;
-                    let at = self.tick + minutes_to_ticks_min1(minutes * magnitude);
-                    let key = (at, pos);
-                    let i = self.reverts.partition_point(|r| (r.at, r.pos) <= key);
-                    self.reverts.insert(i, Revert { pos, terrain: was, at });
+                if changed {
+                    self.map_changed();
                 }
-                self.map[pos].terrain = *to;
-                self.map_changed();
                 self.wake_idle();
                 None
             }
@@ -1412,32 +1525,43 @@ impl World {
             // The whole stack, ignoring carry capacity, to the nearest stockpile tile with room
             // within reach, re-checked now (a destination `validate_effect` saw may have filled
             // up since). What doesn't fit stays on the ground with a fresh haul job.
-            Effect::WindCarry { range } => {
-                let stack = self.ground.get(&pos).copied()?;
+            //
+            // Whirlwind (#366) blows every stack in its area the same way, one after another in
+            // `(y, x)` order, each to its own nearest stockpile with room left by the ones
+            // before it. A stack blown clean away takes its haul job with it. The first stack
+            // moved is the one reported.
+            Effect::WindCarry { range, radius } => {
                 let reach = scaled_range(*range, magnitude);
-                let dest = self.stockpile_in_reach(pos, stack.item, reach, defs)?;
-                let put = stack.count.min(self.room_at(dest, stack.item, defs));
-                self.stored
-                    .entry(dest)
-                    .and_modify(|s| s.count += put)
-                    .or_insert(Stack { item: stack.item, count: put });
-                let rest = stack.count - put;
-                if rest > 0 {
-                    self.ground.insert(pos, Stack { item: stack.item, count: rest });
-                    self.ensure_haul_job(pos);
-                } else {
-                    self.ground.remove(&pos);
+                if *radius == 0 {
+                    return self.blow_stack(pos, reach, defs);
                 }
-                Some(Moved { to: dest, item: stack.item, count: put })
+                let mut first = None;
+                for q in self.whirlwind_stacks(pos, *radius, reach, defs) {
+                    let moved = self.blow_stack(q, reach, defs);
+                    if moved.is_some() && !self.ground.contains_key(&q) {
+                        self.take_haul_job(q);
+                    }
+                    first = first.or(moved);
+                }
+                first
             }
             // The magnitude scales how long the source burns. Lighting a lit tile restokes it
             // (`validate_effect` already refused one still more than half full, #359). `cooks`
             // (#362) rides along unchanged: a shelter (Earth Tent, Air Shield) stays a shelter
             // when restoked, a flame stays a flame.
+            //
+            // An eternal flame (#366) has no end tick: it is kept by the caster, burns while they
+            // live, and moves here from wherever they kept one before.
             Effect::HeatSource {
-                duration_minutes, radius, sleep_bonus, seek_tiles, cooks, ..
+                duration_minutes,
+                radius,
+                sleep_bonus,
+                seek_tiles,
+                cooks,
+                eternal,
+                ..
             } => {
-                self.light_heat_source(HeatSource {
+                let source = HeatSource {
                     pos,
                     radius: *radius,
                     sleep_bonus: *sleep_bonus,
@@ -1446,7 +1570,17 @@ impl World {
                     size: crate::building::ONE_BY_ONE,
                     cooks: *cooks,
                     ability: Some(ability),
-                });
+                    keeper: None,
+                };
+                if *eternal {
+                    self.light_eternal_flame(HeatSource {
+                        until: HeatSource::FOREVER,
+                        keeper: Some(caster),
+                        ..source
+                    });
+                } else {
+                    self.light_heat_source(source);
+                }
                 None
             }
             // The aura goes to the caster and follows them. The magnitude scales how long it
@@ -1774,6 +1908,8 @@ mod glide_tests;
 mod heal_tests;
 #[cfg(test)]
 mod joint_tests;
+#[cfg(test)]
+mod master_tests;
 #[cfg(test)]
 mod metalbend_tests;
 #[cfg(test)]
