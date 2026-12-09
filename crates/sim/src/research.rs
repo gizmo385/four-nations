@@ -235,7 +235,16 @@ pub struct Unlocks {
     /// techs naming one biome multiply.
     #[serde(default)]
     pub biome_speed: std::collections::BTreeMap<String, f32>,
+    /// Terrain name to the movement cost entering it has once this tech is known, each in
+    /// 1..=`MAX_TERRAIN_COST` (`terrain_cost`, #201, `water_travel`'s canoes: `lake = 3`).
+    /// Applied through `MoveRules`, so it can open terrain that is impassable on foot, and
+    /// regions and routes follow. Two techs naming one terrain: the cheaper cost wins.
+    #[serde(default)]
+    pub terrain_cost: std::collections::BTreeMap<String, u32>,
 }
+
+/// Largest `terrain_cost` a tech may set (the smallest is 1, normal walking speed).
+pub const MAX_TERRAIN_COST: u32 = 10;
 
 /// Largest `requires.scrolls_read` a tech may ask for (the smallest is 1).
 pub const MAX_SCROLLS_REQUIRED: u32 = 20;

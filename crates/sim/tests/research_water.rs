@@ -82,10 +82,8 @@ fn ice_construction_unlocks_the_igloo_for_water_only() {
     assert_eq!(try_build(&mut w), Ok(()), "unlocked once known");
 }
 
-/// #374: `water_travel` unlocks the Fishing Dock, Water's orchard on the water. Crossing water
-/// tiles itself still needs a movement rule (#127), so that part of the tech's name stays
-/// unfulfilled; the building is the concrete unlock `every_water_branch_tech_unlocks_something_or
-/// _says_why_not` requires.
+/// #374: `water_travel` unlocks the Fishing Dock, Water's orchard on the water. Its canoes are a
+/// movement rule (#201, `terrain_cost`), tested in `world/canoe_tests.rs`.
 #[test]
 fn water_travel_unlocks_the_fishing_dock() {
     let defs = Defs::bundled();

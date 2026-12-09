@@ -104,8 +104,8 @@ the player has to plan around and the ways the world pushes back.
   across a lake to reach cabbage on the far shore. Earth's slow walking (move 0.9) makes short
   routes matter more.
 - **Counterplay:** about half a cycle's chi per tile. Fords are built outward one tile at a
-  time from dry ground, so a wide lake takes many bends. Sea tiles are off limits (that's
-  Water's `water_travel`). Fords are permanent, and there's no undo in v1, so a misplaced
+  time from dry ground, so a wide lake takes many bends. Sea tiles are off limits (even
+  Water's `water_travel` canoes, #201, stay off the sea). Fords are permanent, and there's no undo in v1, so a misplaced
   causeway stays.
 - **Research hooks:** `earth_shaping` (earthworks ×1.2) makes the channel faster. `tunneling`
   unlocks **Bore Tunnel** (#132), the same `reshape` effect aimed at mountains: it turns a bare

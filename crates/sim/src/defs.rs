@@ -53,6 +53,15 @@ pub enum Terrain {
 }
 
 impl Terrain {
+    /// The terrain a data file names (`"lake"`, `"river"`, ...: the snake_case variant name), or
+    /// `None` for an unknown name.
+    pub fn from_name(name: &str) -> Option<Self> {
+        use serde::de::IntoDeserializer;
+        let de: serde::de::value::StrDeserializer<'_, serde::de::value::Error> =
+            name.into_deserializer();
+        Self::deserialize(de).ok()
+    }
+
     /// Any kind of water: sea, river, lake, ford (shallow water you can wade) or canal.
     pub fn is_water(self) -> bool {
         matches!(
@@ -554,6 +563,21 @@ impl Defs {
             }
         }
         for t in &self.techs {
+            for (name, &c) in &t.unlocks.terrain_cost {
+                if Terrain::from_name(name).is_none() {
+                    return Err(DefsError(format!(
+                        "tech {}: terrain_cost: unknown terrain {name:?}",
+                        t.id
+                    )));
+                }
+                if !(1..=research::MAX_TERRAIN_COST).contains(&c) {
+                    return Err(DefsError(format!(
+                        "tech {}: terrain_cost {name} = {c} must be in 1..={}",
+                        t.id,
+                        research::MAX_TERRAIN_COST
+                    )));
+                }
+            }
             for (b, &m) in &t.unlocks.biome_speed {
                 if self.biome_id(b).is_none() {
                     return Err(DefsError(format!(
