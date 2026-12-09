@@ -167,10 +167,21 @@ impl World {
     /// first place while `harm` is 0 (`World::maybe_catch_sickness`), so this only ever sees
     /// that case for a sickness caught before the preset changed under it.
     pub(super) fn apply_sickness(&mut self, u: &mut Unit, defs: &Defs) {
-        let Some(until) = u.sick_until else { return };
+        let Some(mut until) = u.sick_until else { return };
         let knobs = self.knobs(defs);
         if knobs.harm <= 0.0 {
             return;
+        }
+        // Resting inside a healing building, sickness runs out `sickness_rate` times faster
+        // (#391): each tick takes `rate - 1` extra ticks off the clock. Whole ticks are taken by
+        // the running floor of `tick * (rate - 1)`, so a fractional rate still averages out
+        // exactly and nothing new needs saving.
+        if let Some(rate) = self.sickness_rate_for(u, defs) {
+            let extra = f64::from(rate) - 1.0;
+            let t = self.tick as f64;
+            let skip = ((t + 1.0) * extra).floor() as u64 - (t * extra).floor() as u64;
+            until = until.saturating_sub(skip).max(self.tick);
+            u.sick_until = Some(until);
         }
         if self.tick >= until {
             u.sick_until = None;
