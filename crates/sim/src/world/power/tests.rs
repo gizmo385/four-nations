@@ -165,6 +165,30 @@ fn researching_a_power_generation_tech_grows_the_reach() {
     assert_eq!(w.power_at(edge, &defs).map(|p| p.boost), Some(1.5), "now in reach");
 }
 
+/// `spirit_oasis` widens Water's power reach (#450, Tui and La move the tides): with
+/// `tide_mills` and `spirit_oasis` both known, `power_generation` is 1.0 x 1.25 x 1.25 = 1.5625,
+/// and a finished Tide Mill reaches round(4 x 1.5625) = 6 tiles.
+#[test]
+fn spirit_oasis_widens_a_tide_mills_reach_to_6() {
+    let defs = Defs::bundled();
+    let mut w = World::with_map(1, arena(24), Nation::Water, &[at(0, 0)], &defs);
+    let mill = defs.building_id("tide_mill").unwrap();
+    let (width, height) = defs.building(mill).footprint;
+    w.put_building(Footprint::new(at(10, 10), width, height), mill, &defs);
+    let reach = |w: &World| {
+        let def = w.power_def(at(10, 10), &defs).unwrap();
+        def.radius_for(w.modifiers().power_generation)
+    };
+    w.grant_tech(defs.tech_id("tide_mills").unwrap());
+    w.refresh_modifiers(&defs);
+    assert_eq!(w.modifiers().power_generation, 1.25);
+    assert_eq!(reach(&w), 5);
+    w.grant_tech(defs.tech_id("spirit_oasis").unwrap());
+    w.refresh_modifiers(&defs);
+    assert_eq!(w.modifiers().power_generation, 1.5625);
+    assert_eq!(reach(&w), 6);
+}
+
 /// The Wind Turbine (issue #204), on real data: once Air knows `windmills` and `wind_turbines`,
 /// `power_generation` is 2.0 (base) * 1.2 * 1.25 = 3.0, so the turbine's radius of 3 reaches 9
 /// tiles (docs/design/late-tree.md, "The sources"). A Workshop within that reach runs at the
