@@ -463,15 +463,18 @@ modifiers = { power_generation = 1.25 }
 id = "water_travel"
 core = true
 name = "Water Travel"
-description = "Canoes and ice skiffs carry people across the water."
+description = "Canoes carry people across lakes, rivers and canals."
 nation = "water"
 teachable = true
 cost = 250
 prereqs = ["fishing", "ice_construction"]
-# The Fishing Dock (issue #374): Water's orchard, on the water. Crossing water tiles itself
-# still needs a movement rule (issue #127).
+# The Fishing Dock (issue #374): Water's orchard, on the water. Canoes (issue #201,
+# docs/design/research.md, "Water Travel"): every settler paddles across lakes, rivers and
+# canals, three times slower than walking (a canal twice), so a bridge, a ford or ice still
+# wins when it's near. The open sea stays out of reach.
 [tech.unlocks]
 buildings = ["fishing_dock"]
+terrain_cost = { lake = 3, river = 3, canal = 2 }
 
 [[tech]]
 id = "spirit_oasis"

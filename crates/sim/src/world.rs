@@ -11,7 +11,7 @@ use rand::seq::SliceRandom;
 use crate::beast::BeastId;
 use crate::bending::{AbilityId, Rank};
 use crate::building::{BuildingDef, BuildingId};
-use crate::defs::{Defs, ResourceId};
+use crate::defs::{Defs, ResourceId, Terrain};
 use crate::difficulty::Knobs;
 use crate::geom::Pos;
 use crate::jobs::{Job, JobId, Stack};
@@ -38,6 +38,8 @@ mod bending;
 mod bill;
 mod build;
 mod buildings;
+#[cfg(test)]
+mod canoe_tests;
 mod care;
 mod celestial;
 mod chart;
@@ -1036,6 +1038,38 @@ impl World {
         }
         self.cart_rules = self.cart_rules.clone().with_biome_speeds(millis.clone());
         self.rules = self.rules.clone().with_biome_speeds(millis);
+        self.refresh_terrain_costs(defs);
+    }
+
+    /// Gives the move rules every known tech's `terrain_cost` (#201: `water_travel`'s canoes
+    /// cross lakes and rivers). A terrain some tech names but no known tech does keeps its
+    /// walking cost. Opening a terrain changes which tiles connect, so the region cache is
+    /// dropped when the rules change. Not saved as such: run on every tech completion and after
+    /// a load, like `refresh_biome_speeds`.
+    fn refresh_terrain_costs(&mut self, defs: &Defs) {
+        let mut costs: std::collections::BTreeMap<&str, Option<u32>> = Default::default();
+        for (i, t) in defs.techs.iter().enumerate() {
+            let known = self.research.is_known(research::TechId(i as u16));
+            for (name, &c) in &t.unlocks.terrain_cost {
+                let slot = costs.entry(name.as_str()).or_insert(None);
+                if known {
+                    *slot = Some(slot.map_or(c, |s| s.min(c)));
+                }
+            }
+        }
+        let foot = MoveRules::default();
+        let (mut rules, mut cart) = (self.rules.clone(), self.cart_rules.clone());
+        for (name, cost) in costs {
+            let Some(terrain) = Terrain::from_name(name) else { continue };
+            let cost = cost.or(foot.terrain_cost(terrain));
+            rules = rules.with_cost(terrain, cost);
+            cart = cart.with_cost(terrain, cost);
+        }
+        if rules != self.rules || cart != self.cart_rules {
+            self.rules = rules;
+            self.cart_rules = cart;
+            self.map_changed();
+        }
     }
 
     /// What the settlement has done over the whole game (`tally.rs`).

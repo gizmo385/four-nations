@@ -71,8 +71,8 @@ pub struct MoveRules {
     /// rules value today. Left out of saves while it is 1, so they read as before tunnels.
     #[serde(default = "walk", skip_serializing_if = "is_walk")]
     tunnel_cost: Option<u32>,
-    /// What entering a canal costs (#695): `None`, impassable, for every rules value today (a
-    /// canal is water nobody wades). #201's water travel rule is where this changes. Left out of
+    /// What entering a canal costs (#695): `None`, impassable, on foot (a canal is water nobody
+    /// wades). A tech's `terrain_cost` opens it (#201, `water_travel`'s canoes). Left out of
     /// saves while it is `None`, so they read as before canals.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     canal_cost: Option<u32>,
