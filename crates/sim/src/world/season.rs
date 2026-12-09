@@ -43,6 +43,11 @@ pub enum SeasonEventKind {
     CelestialWarning { day: crate::seasons::CelestialDayId },
     /// A celestial day began: `units` residents of its nation had their chi raised.
     CelestialRise { day: crate::seasons::CelestialDayId, units: u32 },
+    /// A spring flood rose from the river or lake tile `at`, putting `tiles` tiles of land under
+    /// water (`floods.rs`, #199). No warning comes before it.
+    FloodRose { tiles: u32, at: Pos },
+    /// The flood receded: every flooded tile has its own terrain back.
+    FloodReceded,
 }
 
 /// What the Almanac shows (`World::almanac`, docs/design/horizons-phase-1.md): ticks until

@@ -54,6 +54,7 @@ mod endeavor;
 mod events;
 mod exchange;
 mod farm;
+mod floods;
 mod flow;
 mod forge;
 mod found;
@@ -734,6 +735,10 @@ pub struct World {
     /// deterministic.
     #[serde(default = "harm::default_sickness_rng")]
     sickness_rng: SimRng,
+    /// The spring flood standing now (#199, `floods.rs`): when it recedes and each flooded
+    /// tile's own terrain. Left out of saves while there is none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    flood: Option<floods::Flood>,
     /// Lost teachings (docs/design/horizons-phase-5.md, #736). A save from before phase 5 loads
     /// the default, `placed = false`, and `load` places its great ruins.
     #[serde(default)]
@@ -834,6 +839,7 @@ impl World {
             newcomer_rng: population::new_newcomer_rng(seed),
             injury_rng: injury::new_rng(seed),
             sickness_rng: harm::new_sickness_rng(seed),
+            flood: None,
             teachings: teachings::Teachings::new(),
             teachings_rng: teachings::new_rng(seed),
             rng: rng::stream(seed, "world.units"),
@@ -1288,6 +1294,7 @@ impl World {
         self.tick_scribing(defs);
         self.tick_needs(defs);
         self.tick_season(defs);
+        self.tick_floods(defs);
         self.tick_celestial(defs);
         self.tick_growth(defs);
         self.tick_strain(defs);

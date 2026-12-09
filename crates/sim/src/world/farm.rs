@@ -225,6 +225,10 @@ impl World {
     /// further, the same way `tend_rate` layers onto an orchard's trees; nothing else in
     /// `tick_farms` would need to change.
     pub(super) fn crop_growth_rate(&self, pos: Pos, defs: &Defs) -> f32 {
+        // A plot under a spring flood (#199) waits for the water to go down.
+        if self.is_flooded(pos) {
+            return 0.0;
+        }
         let base = self.farm_def(pos, defs).map(|d| d.crop_growth).unwrap_or(1.0);
         let mut season = self.season_growth_factor(pos, defs, false);
         // A Hothouse in reach (winter only) stands in for the band's winter, where it's better.

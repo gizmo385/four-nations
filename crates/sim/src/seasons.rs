@@ -88,6 +88,33 @@ pub struct EnclosureDef {
     pub cold: bool,
 }
 
+/// `[flood]` of `data/seasons.toml` (docs/design/floods.md, #199): a rare, seeded spring flood
+/// that puts the low ground beside a river or lake near the settlement under water for a few
+/// minutes. Read only while the difficulty preset has `seasons` on.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FloodDef {
+    /// The season floods come in: an index into `SeasonsDef::seasons`.
+    pub season: usize,
+    /// The chance, 0 to 1, that a given year floods in that season.
+    pub chance: f32,
+    /// The first year that can flood (1 is the first year of the game).
+    pub first_year: u64,
+    /// How long the water stays, in minutes.
+    pub minutes: f32,
+    /// How far from the settlement (the middle of its people, Chebyshev) the river or lake tile
+    /// the flood starts from may be.
+    pub range: u32,
+    /// The flood rises from every river and lake tile within this many tiles of that start.
+    pub radius: u32,
+    /// How many steps (4-way) the water spreads over land from the water's edge.
+    pub spread: u32,
+    /// Land floods only up to this many elevation units above the water it spreads from.
+    pub rise: u8,
+    /// Finished buildings that hold the water back as well as solid ones do (#136's flood
+    /// barrier): the water neither enters nor passes their tiles.
+    pub barriers: Vec<crate::building::BuildingId>,
+}
+
 /// A celestial day's position in `CelestialDef::days` (`World::celestial_day`). A plain index,
 /// like a season's: it names a row of `data/seasons.toml` and is never saved beyond the transient
 /// events that carry it.
@@ -147,6 +174,11 @@ impl SeasonsDef {
         self.season_ticks() * (self.seasons.len() as u64).max(1)
     }
 
+    /// Ticks a flood lasts (`[flood].minutes`), at least 1.
+    pub fn flood_ticks(&self, flood: &FloodDef) -> u64 {
+        minutes_to_ticks(flood.minutes).max(1)
+    }
+
     /// Ticks of `[celestial].warning_minutes`.
     pub fn celestial_warning_ticks(&self) -> u64 {
         minutes_to_ticks(self.celestial.warning_minutes)
@@ -170,6 +202,8 @@ pub struct SeasonsDef {
     pub enclosure: Option<EnclosureDef>,
     /// `[celestial]` and `[[celestial_day]]`; no days in data without them.
     pub celestial: CelestialDef,
+    /// `[flood]`, or `None`: no floods (#199).
+    pub flood: Option<FloodDef>,
 }
 
 impl Default for SeasonsDef {
@@ -195,6 +229,7 @@ impl Default for SeasonsDef {
             cold: ColdDef { energy_decay: 1.0, hunger_decay: 1.0, sleep: 1.0 },
             enclosure: None,
             celestial: CelestialDef::default(),
+            flood: None,
         }
     }
 }
@@ -262,6 +297,23 @@ struct SeasonsFile {
     celestial: Option<RawCelestial>,
     #[serde(default, rename = "celestial_day")]
     celestial_days: Vec<RawCelestialDay>,
+    #[serde(default)]
+    flood: Option<RawFlood>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFlood {
+    season: String,
+    chance: f32,
+    first_year: u64,
+    minutes: f32,
+    range: u32,
+    radius: u32,
+    spread: u32,
+    rise: u8,
+    #[serde(default)]
+    barriers: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -525,7 +577,52 @@ impl SeasonsFile {
             }
         };
 
+        let flood = match self.flood {
+            None => None,
+            Some(f) => {
+                let Some(season) = seasons.iter().position(|s| s.id == f.season) else {
+                    return err(format!("flood: unknown season {:?}", f.season));
+                };
+                if !(f.chance.is_finite() && (0.0..=1.0).contains(&f.chance)) {
+                    return err("flood.chance must be 0 to 1".into());
+                }
+                if f.first_year == 0 {
+                    return err("flood.first_year must be 1 or more".into());
+                }
+                if !(f.minutes.is_finite() && f.minutes > 0.0 && f.minutes < season_minutes) {
+                    return err(format!(
+                        "flood.minutes must be above 0 and below the season's length \
+                         ({season_minutes})"
+                    ));
+                }
+                if f.range == 0 || f.range > 64 || f.radius > 32 || f.spread == 0 || f.spread > 16 {
+                    return err(
+                        "flood: range must be 1 to 64, radius 0 to 32 and spread 1 to 16".into()
+                    );
+                }
+                let mut barriers = Vec::with_capacity(f.barriers.len());
+                for name in &f.barriers {
+                    let Some(i) = buildings.iter().position(|b| b.id == *name) else {
+                        return err(format!("flood.barriers: unknown building {name:?}"));
+                    };
+                    barriers.push(crate::building::BuildingId(i as u16));
+                }
+                Some(FloodDef {
+                    season,
+                    chance: f.chance,
+                    first_year: f.first_year,
+                    minutes: f.minutes,
+                    range: f.range,
+                    radius: f.radius,
+                    spread: f.spread,
+                    rise: f.rise,
+                    barriers,
+                })
+            }
+        };
+
         Ok(SeasonsDef {
+            flood,
             celestial,
             enclosure,
             calendar: CalendarDef {

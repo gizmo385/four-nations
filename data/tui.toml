@@ -71,6 +71,14 @@ ascii = "#"
 fg = [225, 242, 255]
 bg = [52, 84, 112]
 
+# Land under a spring flood (#199): muddy water over the ground, a shallow wave on a dull
+# blue-brown, so it reads apart from the river and lake it came from and recedes back to land.
+[terrain.flooded]
+glyph = "≈"
+ascii = "%"
+fg = [150, 200, 230]
+bg = [44, 62, 72]
+
 # Bare land, by biome.
 [biome.plains]
 glyph = ","

@@ -1223,6 +1223,12 @@ fn describe_season_event(session: &Session, ev: &SeasonEvent) -> Option<String> 
             let d = &defs.seasons.celestial.days[day.0 as usize];
             format!("{}. {}' chi floods back ({units})", d.name, nation_benders(d.nation))
         }
+        // Spring floods (#199): no warning before, a line as the water rises and goes down.
+        SeasonEventKind::FloodRose { tiles, .. } => {
+            let minutes = defs.seasons.flood.as_ref().map_or(0, |f| f.minutes.round() as u32);
+            format!("Flood! The water rises over {tiles} tiles for {minutes} minutes.")
+        }
+        SeasonEventKind::FloodReceded => "The floodwater goes down.".to_owned(),
     })
 }
 

@@ -389,7 +389,7 @@ fn classify_block(
                 Terrain::River | Terrain::Ford | Terrain::Canal => river += 1,
                 Terrain::Lake => lake += 1,
                 Terrain::Mountain => mountain += 1,
-                Terrain::Land | Terrain::Coast | Terrain::Tunnel => {
+                Terrain::Land | Terrain::Coast | Terrain::Tunnel | Terrain::Flooded => {
                     let c = biome_count(tile.biome.0, &mut biomes);
                     if best.is_none_or(|(_, bc)| c > bc) {
                         best = Some((tile.biome.0, c));

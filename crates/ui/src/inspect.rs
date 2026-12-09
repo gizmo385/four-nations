@@ -905,6 +905,14 @@ pub fn tile_lines(session: &Session, tool: Tool, tile: Pos) -> Option<Lines> {
     let Some(res) = t.resource else {
         lines.push(Line::Title(place));
         lines.push(Line::Detail(format!("Elevation {}", t.elevation)));
+        // A spring flood (#199): when the water goes down.
+        if let Some(ticks) = world.flooded_for(tile) {
+            let secs = ticks.div_ceil(u64::from(fn_sim::world::TICKS_PER_SECOND));
+            lines.push(Line::Detail(format!(
+                "Under the flood: the water goes down in {}",
+                clock(secs as f32)
+            )));
+        }
         // A carved canal (#695, #699) says what it is for and what it counts as.
         if t.terrain == Terrain::Canal {
             lines.push(Line::Detail(format!(
