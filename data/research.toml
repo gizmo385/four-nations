@@ -220,7 +220,10 @@ prereqs = ["stoneworking"]
 # designation is future work. It also unlocks Camp Shelter (#362, docs/design/bending.md "More
 # abilities and the route to mastery"): a timed stone shelter that keeps sleepers warm far from a
 # fire. Earth's real shelter, a building people sleep in, is the Earth Tent from `earth_tents`.
+# And it unlocks the Terrace (#372, docs/design/nation-buildings.md "Earth"): farm plots beside
+# one grow faster, Earth's counterpart to Water's irrigation channel.
 [tech.unlocks]
+buildings = ["terrace"]
 modifiers = { earthworks = 1.2 }
 abilities = ["earth_tent"]
 
@@ -233,7 +236,8 @@ nation = "earth"
 teachable = true
 cost = 120
 prereqs = ["earth_shaping", "masonry"]
-# Later: buildings = ["flood_barrier", "terrace"] once something gives them a job to do (#136)
+# Later: buildings = ["flood_barrier"] once floods give it a job to do (#136, #199). The terrace
+# moved to `earth_shaping` (#372).
 [tech.unlocks]
 buildings = ["earth_wall"]
 modifiers = { construction = 1.25 }

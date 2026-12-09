@@ -151,7 +151,7 @@ impl World {
         defs.building(self.building_at(pos)?).farm
     }
 
-    /// The `IrrigationDef` of the building on `pos`, if it is an irrigation channel.
+    /// The `IrrigationDef` of the building on `pos`, if it irrigates (a channel or a terrace).
     fn irrigation_def(&self, pos: Pos, defs: &Defs) -> Option<IrrigationDef> {
         defs.building(self.building_at(pos)?).irrigation
     }

@@ -24,13 +24,14 @@
 //!   itself (`world/orchard.rs`). Every number is on `OrchardDef`.
 //!
 //! - `farm` makes it a farm plot (issue #198): empty until a `JobKind::Sow` job plants it, then
-//!   it grows `grow_seconds` (scaled by `World::crop_growth_rate`, the hook irrigation and
-//!   terraces will scale) before a `JobKind::Reap` job gathers its crop and it's empty again.
-//!   The rules are in `world/farm.rs`; every number is on `FarmDef`.
+//!   it grows `grow_seconds` (scaled by `World::crop_growth_rate`, the hook irrigation channels
+//!   and terraces scale) before a `JobKind::Reap` job gathers its crop and it's empty again. The
+//!   rules are in `world/farm.rs`; every number is on `FarmDef`.
 //!
-//! - `irrigation` makes it the irrigation channel (issue #126): farm plots within its `radius`
-//!   grow `growth_boost` times as fast, the same way an orchard tends trees nearby. Every number
-//!   is on `IrrigationDef`; the lookup is `World::irrigation_rate` in `world/farm.rs`.
+//! - `irrigation` makes it irrigate (issue #126, Water's channel; #372, Earth's terrace): farm
+//!   plots within its `radius` grow `growth_boost` times as fast, the same way an orchard tends
+//!   trees nearby. Every number is on `IrrigationDef`; the lookup is `World::irrigation_rate` in
+//!   `world/farm.rs`.
 //!
 //! - `healing` makes it somewhere hurt settlers rest (issue #375, Water's Healing Hut): a unit
 //!   whose health is below `seek_below` and whose needs are all comfortable walks to the nearest
@@ -319,22 +320,22 @@ pub struct FarmDef {
     /// In-game seconds of work to gather a ripe plot (`JobKind::Reap`).
     pub reap_seconds: f32,
     /// How many times faster than `grow_seconds` the crop grows: the plot's own rate before
-    /// `World::crop_growth_rate` multiplies in the irrigation channel's boost (#126) and, later,
-    /// terraces' (#136), the same way an orchard's `tend_boost` speeds up a tree. 1.0 for the
+    /// `World::crop_growth_rate` multiplies in an irrigating building's boost (the channel,
+    /// #126; the terrace, #372), the same way an orchard's `tend_boost` speeds up a tree. 1.0 for the
     /// plain plot.
     pub crop_growth: f32,
 }
 
-/// A building that speeds up farm plots nearby (`[building.irrigation]`, issue #126): the
-/// `irrigation` tech's permanent version of Water's Water the Land ability (docs/design/
-/// bending.md). The rules are in `world/farm.rs`, read by `World::crop_growth_rate` the same way
+/// A building that speeds up farm plots nearby (`[building.irrigation]`): Water's irrigation
+/// channel (#126), the `irrigation` tech's permanent version of Water the Land (docs/design/
+/// bending.md), and Earth's terrace (#372). The rules are in `world/farm.rs`, read by `World::crop_growth_rate` the same way
 /// `OrchardDef::tend_boost` speeds up a resting tree.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct IrrigationDef {
-    /// How far from the channel, Chebyshev, a farm plot is sped up.
+    /// How far from the building, Chebyshev, a farm plot is sped up.
     pub radius: u32,
-    /// How many times faster a farm plot within `radius` grows (at least 1.0). Two channels in
-    /// reach of one plot don't stack; it takes the best boost, the same as an orchard's
+    /// How many times faster a farm plot within `radius` grows (at least 1.0). Two irrigating
+    /// buildings in reach of one plot don't stack; it takes the best boost, the same as an orchard's
     /// `tend_boost`.
     pub growth_boost: f32,
 }
@@ -2950,8 +2951,14 @@ mod tests {
         assert!(i.radius > 0);
         assert!(i.growth_boost >= 1.0);
         assert!(def.passable, "units walk through a channel");
-        // Only the channel speeds up plots.
-        assert_eq!(defs.buildings.iter().filter(|b| b.irrigation.is_some()).count(), 1);
+        // The channel and Earth's terrace (#372) are the buildings that speed up plots.
+        let irrigating: Vec<&str> = defs
+            .buildings
+            .iter()
+            .filter(|b| b.irrigation.is_some())
+            .map(|b| b.id.as_str())
+            .collect();
+        assert_eq!(irrigating, ["irrigation_channel", "terrace"]);
     }
 
     #[test]

@@ -337,6 +337,29 @@ fn irrigation_still_speeds_up_growth_in_a_slow_winter_season() {
     assert!(irrigated.abs_diff(want) <= 2, "irrigated {irrigated}, want close to {want}");
 }
 
+// ---- Earth's terrace speeds up the plots right beside it (#372) ----
+
+#[test]
+fn a_plot_beside_a_terrace_ripens_faster_than_one_two_tiles_away() {
+    let defs = Defs::bundled();
+    let terrace = defs.building_id("terrace").unwrap();
+    let def = defs.building(terrace).irrigation.expect("the terrace irrigates");
+    assert_eq!(def.radius, 1);
+    let ripen_ticks = |plot: Pos| {
+        let (mut w, defs) = setup(Nation::Earth, 1, &[]);
+        w.put_building(Footprint::single(MID), terrace, &defs);
+        raise_farm_plot(&mut w, &defs, plot);
+        plant_growing(&mut w, plot, farm_def(&defs).grow_seconds);
+        run_until(&mut w, &defs, secs(farm_def(&defs).grow_seconds) + 50, |w| {
+            w.plot_stage(plot) == Some(PlotStage::Ripe)
+        })
+    };
+    let beside = ripen_ticks(at(MID.x + 1, MID.y));
+    let two_away = ripen_ticks(at(MID.x + 2, MID.y));
+    let want = (two_away as f32 / def.growth_boost).round() as u64;
+    assert!(beside.abs_diff(want) <= 2, "beside {beside}, two away {two_away}, want {want}");
+}
+
 // ---- the standing sow order and the Almanac (`calendar`, docs/design/horizons-phase-1.md) ----
 
 fn sow_jobs(w: &World, pos: Pos) -> usize {

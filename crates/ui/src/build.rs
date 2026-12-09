@@ -1066,6 +1066,15 @@ mod tests {
     }
 
     #[test]
+    fn the_terrace_is_listed_for_earth_only() {
+        let terrace = session(Nation::Earth).defs.building_id("terrace").unwrap();
+        for nation in Nation::ALL {
+            let listed = picker_rows(&session(nation)).iter().any(|r| r.id == terrace);
+            assert_eq!(listed, nation == Nation::Earth, "{nation:?}");
+        }
+    }
+
+    #[test]
     fn buildings_behind_another_nation_s_tech_are_hidden() {
         let ids =
             |s: &Session| -> Vec<BuildingId> { picker_rows(s).iter().map(|r| r.id).collect() };
