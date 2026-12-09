@@ -28,6 +28,10 @@
 # `range`. `reshape`'s magnitude (#364) scales `revert_minutes`, when that is set; a `reshape`
 # with no `revert_minutes` (Raise Earth, Bore Tunnel) is permanent and needs no magnitude at all.
 #
+# `heal`'s magnitude (#392) scales `health`. It needs `radius` (1 to 6, Chebyshev), `health` (above
+# 0) and optionally `cures_sickness` (default false); it is valid only while a unit within
+# `radius` of the target is below max health, or sick when it cures sickness.
+#
 # `[mastery]`: the route from novice to master (docs/design/bending.md, "The route: novice,
 # adept, master", #360). A master is `master_bends` finished bends (overridden per nation by
 # `master_bends_per_nation`, #344's numbers, unchanged) in at least `master_forms` different
@@ -464,3 +468,24 @@ kind = "rain"
 radius = 6
 growth_boost = 1.5
 minutes = 15.0
+
+# Water, from `spirit_water` (#392, docs/design/harm.md, "Healing: a job for each feature"; the bend as
+# designed in docs/design/bending.md, "New abilities"): a bender undoes a bad night or a sickness
+# for everyone nearby at once. 30 health is about a night rough in the cold; with water_work's 2.0
+# it is 60, most of the way back from the harm floor. Valid only while someone in reach is hurt
+# or sick, so it can't be spammed for mastery credit.
+[[ability]]
+id = "healing_water"
+nation = "water"
+name = "Healing Water"
+verb = "Heal"
+description = "Draw water over the hurt and the sick nearby, and mend them all at once."
+chi = 40.0
+work = 8.0
+speed_modifier = "water_work"
+magnitude_modifier = "water_work"   # scales health
+[ability.effect]
+kind = "heal"
+radius = 2
+health = 30.0
+cures_sickness = true

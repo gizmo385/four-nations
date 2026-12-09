@@ -320,6 +320,12 @@ pub enum Effect {
     /// "Regrow", `plantbending`, #740; difficulty.md, "Strain: tiring land"). The target must
     /// be open ground with strain on at least one tile in reach. No magnitude.
     Unstrain { radius: u32 },
+    /// Mends everyone nearby at once (Water's Healing Water, `healing`, #392; docs/design/
+    /// harm.md): on completion every unit within `radius` (Chebyshev) of the target gains
+    /// `health` (capped at max, never blocked by cold or sickness, like a remedy), and with
+    /// `cures_sickness` its sickness ends. Valid only while someone in reach is hurt or sick, so
+    /// it can't be cast for nothing. The magnitude scales `health`.
+    Heal { radius: u32, health: f32, cures_sickness: bool },
     /// A cloud over the fields (Call Rain, `cloudbending`, #759): on completion a `Rain` joins
     /// `World::rains`, and every farm plot within `radius` tiles (Chebyshev) of the target grows
     /// `growth_boost` times faster, under the best-boost rule (`World::irrigation_rate`), for
@@ -466,6 +472,12 @@ enum RawEffect {
     },
     Unstrain {
         radius: u32,
+    },
+    Heal {
+        radius: u32,
+        health: f32,
+        #[serde(default)]
+        cures_sickness: bool,
     },
     Rain {
         radius: u32,
@@ -801,6 +813,15 @@ fn resolve_effect(
                 return err("unstrain radius must be 1 to 3");
             }
             Effect::Unstrain { radius }
+        }
+        RawEffect::Heal { radius, health, cures_sickness } => {
+            if !(1..=6).contains(&radius) {
+                return err("heal radius must be 1 to 6");
+            }
+            if !(health.is_finite() && health > 0.0) {
+                return err("heal health must be above 0");
+            }
+            Effect::Heal { radius, health, cures_sickness }
         }
         RawEffect::Rain { radius, growth_boost, minutes } => {
             if !(1..=12).contains(&radius) {

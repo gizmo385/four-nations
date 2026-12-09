@@ -861,6 +861,7 @@ mod tests {
             "regrow",
             "project",
             "call_rain",
+            "healing_water",
         ] {
             let ability = format!("abilities = [\"{id}\"]\n");
             assert!(src.contains(&ability), "{id}'s unlock moved; update this helper");

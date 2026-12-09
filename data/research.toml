@@ -435,8 +435,10 @@ nation = "water"
 teachable = true
 cost = 120
 prereqs = ["herbalism"]
-# The Healing Hut (issue #375, narrowing #125): hurt settlers rest and mend there. The healer
-# job and the Healing Water ability still need a bending mechanic (#358).
+# The Healing Hut (issue #375, narrowing #125): hurt settlers rest and mend there. Healing
+# Water, the bend (#392), comes with `spirit_water` below instead: `healing` is teachable and
+# other techs require it, and a teachable tech that unlocks an ability must be a leaf (#969).
+# harm.md drops #125's healer job.
 [tech.unlocks]
 buildings = ["healing_hut"]
 
@@ -968,12 +970,16 @@ spirit_seats = 1
 [[tech]]
 id = "spirit_water"
 name = "Spirit Water"
-description = "Each healing hut keeps one vial a year to save someone who would die."
+description = "Mend the hurt and the sick nearby with a bend, and each healing hut keeps a vial a year to save a life."
 nation = "water"
 cost = 250
 prereqs = ["healing"]
+# Also Healing Water (#392, docs/design/harm.md): the bend that heals everyone hurt within 2 tiles
+# and cures sickness. It sits here rather than on `healing` because `healing` is teachable and
+# required by other techs, and a teachable tech that unlocks an ability must be a leaf (#969).
 [tech.teaching]
 [tech.unlocks]
+abilities = ["healing_water"]
 [[tech.unlocks.upgrades]]
 building = "healing_hut"
 vials_per_year = 1

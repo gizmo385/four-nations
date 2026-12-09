@@ -1274,6 +1274,20 @@ impl World {
                     Err("nothing here is tired")
                 }
             }
+            // Someone in reach who is hurt or sick (#392): no healing the healthy for credit.
+            Effect::Heal { radius, cures_sickness, .. } => {
+                let max = defs.needs.health.max;
+                let needs_it = |u: &Unit| {
+                    chebyshev(pos, u.pos) <= *radius
+                        && !u.needs.is_dead()
+                        && (u.needs.health < max || (*cures_sickness && self.is_sick(u)))
+                };
+                if self.units.iter().any(needs_it) {
+                    Ok(())
+                } else {
+                    Err("nobody here is hurt or sick")
+                }
+            }
             // A patch with at least one farm plot in it (#759); rain on bare ground is wasted chi.
             Effect::Rain { radius, .. } => {
                 if self.plots_within(pos, *radius).next().is_some() {
@@ -1495,6 +1509,29 @@ impl World {
                 self.strain.retain(|&s, _| chebyshev(pos, s) > *radius);
                 None
             }
+            // Everyone in reach mends at once, and with `cures_sickness` is well again (#392).
+            Effect::Heal { radius, health, cures_sickness } => {
+                let amount = health * magnitude;
+                let mut recovered = Vec::new();
+                for u in self.units.iter_mut().filter(|u| chebyshev(pos, u.pos) <= *radius) {
+                    if u.needs.is_dead() {
+                        continue;
+                    }
+                    u.needs.heal(amount, &defs.needs);
+                    if *cures_sickness && u.sick_until.take().is_some() {
+                        recovered.push((u.id, u.pos));
+                    }
+                }
+                for (unit, at) in recovered {
+                    self.log_event(HarmEvent {
+                        tick: self.tick,
+                        unit,
+                        pos: at,
+                        kind: HarmEventKind::Recovered,
+                    });
+                }
+                None
+            }
             // A new rain over the same patch replaces the old one, and never adds to it (#759).
             Effect::Rain { radius, growth_boost, minutes } => {
                 let until_tick = self.tick + minutes_to_ticks_min1(minutes * magnitude);
@@ -1660,6 +1697,8 @@ mod earth_tests;
 mod fire_tests;
 #[cfg(test)]
 mod glide_tests;
+#[cfg(test)]
+mod heal_tests;
 #[cfg(test)]
 mod joint_tests;
 #[cfg(test)]
