@@ -42,6 +42,7 @@ mod care;
 mod celestial;
 mod chart;
 mod chute;
+mod cistern;
 mod command;
 mod council;
 mod deconstruct;
@@ -1268,6 +1269,7 @@ impl World {
         self.tick_reverts();
         self.tick_heat();
         self.tick_fuel(defs);
+        self.tick_cisterns(defs);
         self.tick_automation(defs);
         self.tick_outposts(defs);
         self.tick_bills(defs);

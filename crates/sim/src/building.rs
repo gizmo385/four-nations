@@ -73,7 +73,7 @@
 //! `data/research.toml`, resolved here into `BuildingDef::unlocked_by` (issue #22). A building no
 //! tech names is available from the start.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use serde::Deserialize;
 
@@ -647,6 +647,20 @@ pub struct ChiRegenDef {
     pub seasons: Vec<String>,
 }
 
+/// A drinking place (`[building.drink]`, the Cistern, #431, docs/design/late-tree.md,
+/// "`pottery`"): a passable tile beside a finished one is a spot to drink while it holds at least
+/// one drink. Each drink spends one; it holds at most `capacity` and refills by
+/// `refill_per_minute` in the seasons that list a rate (none in the rest: frozen in winter).
+/// `fresh` water never makes anyone sick, like a river or lake.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DrinkDef {
+    pub fresh: bool,
+    pub capacity: u32,
+    /// Drinks a minute it refills by, by season id from `data/seasons.toml` (checked once the
+    /// seasons load). A season not listed refills nothing.
+    pub refill_per_minute: BTreeMap<String, f32>,
+}
+
 /// A bath (`[building.bath]`, docs/design/horizons-phase-5.md, "`hot_springs`"): a unit whose
 /// energy need comes due below `seek_energy_below`, off its cooldown, walks to a finished one
 /// with room within `seek_tiles` instead of lying down. It bathes inside for `minutes`, then its
@@ -777,6 +791,8 @@ pub struct BuildingDef {
     pub chi_regen: Option<ChiRegenDef>,
     /// A bath tired units visit instead of sleeping (`BathDef`, the Bathhouse, #741), or `None`.
     pub bath: Option<BathDef>,
+    /// A drinking place beside it (`DrinkDef`, the Cistern, #431), or `None`.
+    pub drink: Option<DrinkDef>,
     /// Set if this is a power source: work inside a `uses_power` building within its reach runs
     /// faster (issue #428, `world/power.rs`).
     pub power: Option<PowerDef>,
@@ -1072,6 +1088,15 @@ struct RawHealing {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct RawDrink {
+    fresh: bool,
+    capacity: u32,
+    #[serde(default)]
+    refill_per_minute: BTreeMap<String, f32>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct RawChiRegen {
     radius: u32,
     factor: f32,
@@ -1294,6 +1319,7 @@ struct RawBuilding {
     healing: Option<RawHealing>,
     chi_regen: Option<RawChiRegen>,
     bath: Option<RawBath>,
+    drink: Option<RawDrink>,
     power: Option<RawPower>,
     chart: Option<RawChart>,
     archive: Option<RawArchive>,
@@ -1590,6 +1616,10 @@ impl BuildingsFile {
                 None => None,
                 Some(c) => Some(resolve_bath(&b.id, c, needs)?),
             };
+            let drink = match &b.drink {
+                None => None,
+                Some(d) => Some(resolve_drink(&b.id, d)?),
+            };
             let healing = match &b.healing {
                 None => None,
                 Some(h) => Some(resolve_healing(&b.id, h, needs, items)?),
@@ -1787,6 +1817,7 @@ impl BuildingsFile {
                 healing,
                 chi_regen,
                 bath,
+                drink,
                 power,
                 chart,
                 archive,
@@ -2345,6 +2376,23 @@ fn resolve_healing(
         vial_item,
         vial_stock: h.vial_stock,
         revive_to: h.revive_to,
+    })
+}
+
+/// Checks a `[building.drink]` (#431): a capacity of at least 1, and refill rates that are
+/// finite and not negative (whose season ids `Defs` checks once seasons load).
+fn resolve_drink(building: &str, d: &RawDrink) -> Result<DrinkDef, DefsError> {
+    let err = |msg: &str| Err(DefsError(format!("building {building}: {msg}")));
+    if d.capacity == 0 {
+        return err("drink capacity must be at least 1");
+    }
+    if d.refill_per_minute.values().any(|r| !(r.is_finite() && *r >= 0.0)) {
+        return err("drink refill_per_minute rates must be 0 or more");
+    }
+    Ok(DrinkDef {
+        fresh: d.fresh,
+        capacity: d.capacity,
+        refill_per_minute: d.refill_per_minute.clone(),
     })
 }
 

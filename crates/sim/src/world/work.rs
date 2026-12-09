@@ -1416,11 +1416,14 @@ impl World {
         let barrels = self.barrel_door_list(defs);
         // A flowing aqueduct tile is a spot to drink too, and fresh (`aqueduct.rs`, #755).
         let flow = self.flow(defs);
+        // A tile beside a Cistern with water in it is one too, and fresh if it is (#431).
+        let (cisterns, fresh_cisterns) = self.cistern_spots(defs);
         let (any_flood, any_found) = Flood::seek(&self.map, pos, rules, |p, _| {
             if !self.rules.passable(&self.map[p]) {
                 return None;
             }
             (barrels.contains(&p)
+                || cisterns.contains(&p)
                 || flow.beside(&self.map, p)
                 || self.map.neighbors(p, true).any(|q| self.map[q].terrain.is_water()))
             .then_some(((), ()))
@@ -1433,6 +1436,7 @@ impl World {
                     return None;
                 }
                 (barrels.contains(&p)
+                    || fresh_cisterns.contains(&p)
                     || flow.beside(&self.map, p)
                     || self.map.neighbors(p, true).any(|q| is_fresh(self.map[q].terrain)))
                 .then_some(((), ()))
@@ -1652,7 +1656,13 @@ impl World {
     fn consume(&mut self, i: usize, task: Task, defs: &Defs) {
         let s = &defs.jobs;
         let required = match task {
-            Task::Drink => s.drink_seconds,
+            Task::Drink => {
+                if !self.can_drink_at(self.units[i].pos, defs) {
+                    // A Cistern a crowd drained since it was planned (#431). Look again.
+                    return self.finish_need(i);
+                }
+                s.drink_seconds
+            }
             Task::Eat(source) => {
                 if self.food_item(i, source, defs).is_none() {
                     // Someone got there first. Look again next tick.
@@ -1684,10 +1694,17 @@ impl World {
         }
         match task {
             Task::Drink => {
+                let pos = self.units[i].pos;
+                if !self.can_drink_at(pos, defs) {
+                    return self.finish_need(i);
+                }
                 self.units[i].needs.drink(&defs.needs);
-                // A drink at a spot whose only water is the sea may make the drinker sick
-                // (`docs/design/harm.md`, "Sickness: sea water", issue #389).
-                self.maybe_catch_sickness(i, defs);
+                // A drink from a Cistern spends one; a fresh one's never makes anyone sick
+                // (#431). Otherwise a drink at a spot whose only water is the sea may make the
+                // drinker sick (`docs/design/harm.md`, "Sickness: sea water", issue #389).
+                if self.take_cistern_drink(pos, defs) != Some(true) {
+                    self.maybe_catch_sickness(i, defs);
+                }
             }
             Task::Eat(source) => {
                 let item = self.food_item(i, source, defs).expect("checked above");

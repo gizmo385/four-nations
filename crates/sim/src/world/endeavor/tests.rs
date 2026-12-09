@@ -142,12 +142,12 @@ fn a_building_over_several_tiles_counts_once() {
 fn every_building_counts_only_kinds_distinct_and_finished() {
     let defs = Defs::bundled();
     let mut w = world(Nation::Earth, 1, &defs);
-    // Earth reaches 13 kinds today (4 shared, the Herb Garden, the Map Room, earth_wall, rail,
-    // the shared Workshop, the Mine Shaft, the Deep Mine, the Hot Spring Mill and the Terrace);
-    // spare = 1 makes the target 12 (`docs/design/materials.md` section 6, #272, #354; the
-    // Workshop, #369; the mines, #373; the Map Room, #402; the Herb Garden, #390; the mill, #448;
-    // the Terrace, #372).
-    assert_eq!(progress(&w, &defs, "building_kinds"), (0, 12, false));
+    // Earth reaches 14 kinds today (4 shared, the Herb Garden, the Map Room, earth_wall, rail,
+    // the shared Workshop, the Mine Shaft, the Deep Mine, the Hot Spring Mill, the Terrace and
+    // the shared Cistern); spare = 1 makes the target 13 (`docs/design/materials.md` section 6,
+    // #272, #354; the Workshop, #369; the mines, #373; the Map Room, #402; the Herb Garden, #390;
+    // the mill, #448; the Terrace, #372; the Cistern, #431).
+    assert_eq!(progress(&w, &defs, "building_kinds"), (0, 13, false));
     put(&mut w, &defs, "bed", at(3, 3));
     put(&mut w, &defs, "bed", at(4, 3));
     put(&mut w, &defs, "campfire", at(5, 3));
@@ -186,11 +186,12 @@ fn every_building_targets_are_computed_per_nation() {
     // Today's numbers (`docs/design/materials.md` section 6, raised by the shared Workshop
     // (#369), Map Room (#402) and Herb Garden (#390), the Mine Shaft and Deep Mine for Earth
     // (#373), the Healing Hut and Fishing Dock for Water (#375, #374), and the Tide Mill for
-    // Water (#200), and the Hot Spring Mill and Terrace for Earth (#448, #372)): Air 11, Water 12,
-    // Earth 13 and Fire 12 reachable, minus the bundled sign's `spare = 1`.
+    // Water (#200), the Hot Spring Mill and Terrace for Earth (#448, #372), and the shared
+    // Cistern (#431)): Air 12, Water 13, Earth 14 and Fire 13 reachable, minus the bundled sign's
+    // `spare = 1`.
     assert_eq!(
         targets,
-        [(Nation::Air, 10), (Nation::Water, 11), (Nation::Earth, 12), (Nation::Fire, 11)]
+        [(Nation::Air, 11), (Nation::Water, 12), (Nation::Earth, 13), (Nation::Fire, 12)]
     );
 }
 
@@ -288,8 +289,9 @@ fn optional_techs_and_their_buildings_leave_the_gate_alone() {
 fn a_save_with_the_sign_already_met_keeps_it_met() {
     let defs = Defs::bundled();
     let mut w = world(Nation::Fire, 1, &defs);
-    // Fire's target is 11: raise 11 of its 12 reachable kinds, skipping the lightning station.
+    // Fire's target is 12: raise 12 of its 13 reachable kinds, skipping the lightning station.
     let kinds = [
+        "cistern",
         "bed",
         "campfire",
         "study_hall",
@@ -306,14 +308,14 @@ fn a_save_with_the_sign_already_met_keeps_it_met() {
         put(&mut w, &defs, building, at(i as i32, 1));
     }
     run(&mut w, &defs, 10);
-    assert_eq!(progress(&w, &defs, "building_kinds"), (11, 11, true));
+    assert_eq!(progress(&w, &defs, "building_kinds"), (12, 12, true));
     assert!(
         w.endeavor_events().any(|e| e.kind == EndeavorEventKind::SignMet("building_kinds".into()))
     );
 
     let saved = w.save(&defs).expect("world saves");
     let w2 = World::load(&saved, &defs).expect("world loads");
-    assert_eq!(progress(&w2, &defs, "building_kinds"), (11, 11, true));
+    assert_eq!(progress(&w2, &defs, "building_kinds"), (12, 12, true));
     assert!(w2.endeavor_events().eq(w.endeavor_events()));
 }
 

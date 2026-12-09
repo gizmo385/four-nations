@@ -1321,12 +1321,13 @@ mod tests {
         assert_eq!(building_hint(&["Earth Wall"], data), Some("Not yet raised: Earth Wall".into()));
         assert_eq!(building_hint(&["A", "B", "C"], data), Some("Raise something new".into()));
         assert_eq!(building_hint(&[], None), None);
-        // A new Earth game hasn't raised any of its 13 reachable kinds yet (4 shared, the Map
+        // A new Earth game hasn't raised any of its 14 reachable kinds yet (4 shared, the Map
         // Room, #402, and the Herb Garden, #390, earth_wall, rail, the shared Workshop, #369,
-        // the Mine Shaft and Deep Mine, #373, the Hot Spring Mill, #448, and the Terrace, #372).
+        // the Mine Shaft and Deep Mine, #373, the Hot Spring Mill, #448, the Terrace, #372, and
+        // the shared Cistern, #431).
         let s = session(Nation::Earth);
         let left = missing_building_names(&s.world, &s.defs);
-        assert_eq!(left.len(), 13);
+        assert_eq!(left.len(), 14);
     }
 
     #[test]

@@ -1402,7 +1402,7 @@ mod tests {
         // Today's bundled counts, so a content change that moves these is visible in review.
         assert_eq!(
             reachable_counts(),
-            [(Nation::Air, 11), (Nation::Water, 12), (Nation::Earth, 13), (Nation::Fire, 12)]
+            [(Nation::Air, 12), (Nation::Water, 13), (Nation::Earth, 14), (Nation::Fire, 13)]
         );
     }
 
@@ -1423,13 +1423,11 @@ mod tests {
 
     #[test]
     fn every_building_spare_must_be_below_the_smallest_nations_count() {
-        // Air, Water and Earth are tied for fewest kinds today, 11 (the shared Workshop, #369,
-        // Map Room, #402 and Herb Garden, #390; the Mine Shaft and Deep Mine for Earth, #373;
-        // the Healing Hut and Fishing Dock for Water, #375, #374); spare = 11 would zero every
-        // one of their targets.
-        let e = error(&sign("kind = \"every_building\"\nspare = 11"));
-        assert!(e.contains("spare must be below the smallest nation's count (11)"), "{e}");
-        assert!(load(&sign("kind = \"every_building\"\nspare = 10")).is_ok());
+        // Air has the fewest kinds today, 12 (the shared Workshop, #369, Map Room, #402, Herb
+        // Garden, #390, and Cistern, #431); spare = 12 would zero its target.
+        let e = error(&sign("kind = \"every_building\"\nspare = 12"));
+        assert!(e.contains("spare must be below the smallest nation's count (12)"), "{e}");
+        assert!(load(&sign("kind = \"every_building\"\nspare = 11")).is_ok());
     }
 
     #[test]

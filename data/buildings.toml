@@ -140,6 +140,13 @@
 #             `sickness_rate` (above 1): a sick unit seeks one at any health, its sickness runs
 #             out that many times faster inside, and it stays until that has ended too (#391).
 #             Inside, the building's rate replaces natural regen even while cold or sick.
+# - drink:    a drinking place (issue #431, the Cistern). A passable tile beside a finished one
+#             is a spot to drink while it holds a drink; each drink spends one. It holds at most
+#             `capacity` (at least 1) and starts full, and refills by `refill_per_minute`, a
+#             table of drinks a minute by season id (data/seasons.toml; a season not listed
+#             refills nothing). `fresh = true` water never makes anyone sick, like a river or
+#             lake. A drinker with the land's own fresh water right beside it drinks that
+#             instead, and the store keeps.
 # - power:    a power source (issue #428, docs/design/late-tree.md): work in a `uses_power`
 #             building within reach runs `boost` times as fast (above 1.0, at most 4.0). `radius`
 #             is for a `power_generation` modifier of 1.0 (data/nations.toml), scaled the same
@@ -2243,3 +2250,24 @@ growth_boost = 1.5
 [[building.cost]]
 item = "stone"
 count = 4
+
+# The Cistern (#431, docs/design/late-tree.md, "`pottery`"): a small, rain-fed store of fresh
+# drinking water, for a coastal site with only the sea to drink or a far quarry. Owner decision
+# (2026-11-16): small, so the Aqueduct and the Waystation stay the real fix for a big city.
+# Provisional: 10 drinks, refilling half a drink a minute outside winter (about 7 a season of 15
+# minutes, full again in 20). A settler drinks every 8 minutes or so, so one Cistern keeps three
+# or four settlers through spring, summer and autumn, and runs dry under a crowd or in winter,
+# when it is frozen and refills nothing.
+[[building]]
+id = "cistern"
+name = "Cistern"
+verb = "Build"
+work = 30.0
+passable = false
+[building.drink]
+fresh = true
+capacity = 10
+refill_per_minute = { spring = 0.5, summer = 0.5, autumn = 0.5 }
+[[building.cost]]
+item = "stone"
+count = 6

@@ -87,6 +87,9 @@ pub enum Blocker {
     Site,
     /// It is a stockpile tile, which a building would bury.
     Stockpile,
+    /// A bend is designated there (a canal to cut, a ford to raise, a flame to kindle): a
+    /// building over it would leave the bend "something is in the way" when it lands.
+    Bend,
     /// The footprint's own door (`Footprint::entrance`) isn't walkable, or it would cover
     /// another building's or site's door (#226, docs/design/buildings.md, "Units inside
     /// buildings"): a building's door never moves once it's placed, so a unit that walked in
@@ -119,6 +122,7 @@ impl std::fmt::Display for Blocker {
             Self::Building => f.write_str("a building is in the way"),
             Self::Site => f.write_str("already designated"),
             Self::Stockpile => f.write_str("a stockpile is in the way"),
+            Self::Bend => f.write_str("a bend is designated there"),
             Self::Entrance => f.write_str("blocks a door"),
             Self::Beside(word) => write!(f, "must touch {word}"),
             Self::NearStores(far) => write!(f, "must be {far} tiles from any stockpile"),
@@ -452,6 +456,8 @@ impl World {
             Some(Blocker::Site)
         } else if self.zones.contains(&pos) {
             Some(Blocker::Stockpile)
+        } else if self.bend_designations().any(|(_, p)| p == pos) {
+            Some(Blocker::Bend)
         } else {
             None
         }

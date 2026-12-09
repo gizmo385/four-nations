@@ -345,6 +345,13 @@ fn one_blocked_tile_of_four_refuses_the_whole_footprint() {
         w.designate_build(at(3, 2), hall, defs).unwrap();
     });
     blocks(Blocker::Stockpile, &|w, _| w.designate_stockpile(at(3, 2)).unwrap());
+    // A designated bend: a building over it would leave the bend nowhere to land (#431's
+    // autoplay laid a Herb Garden over a canal it had just designated).
+    blocks(Blocker::Bend, &|w, defs| {
+        w.grant_tech(defs.tech_id("earth_shaping").unwrap());
+        let tent = defs.ability_id("earth_tent").unwrap();
+        w.apply(Command::Bend { ability: tent, pos: at(3, 2) }, defs).unwrap();
+    });
 }
 
 // --- Build over clearable resources (`docs/design/clearing.md`, issue #425) ---
