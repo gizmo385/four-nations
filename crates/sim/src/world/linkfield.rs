@@ -90,7 +90,7 @@ impl World {
     /// The walking-cost field of the link end anchored on `end`, under the rules unit `i` walks by
     /// (`rules_for`), cached until the map changes.
     pub(super) fn link_field(&mut self, end: Pos, i: usize) -> &LinkField {
-        let rules = rules_for(&self.rules, &self.cart_rules, &self.units[i]);
+        let rules = rules_for(&self.rules, &self.cart_rules, &self.fly_rules, &self.units[i]);
         let grid = self.step_grids.get(&self.map, self.map_rev, rules);
         self.link_fields.get(end, grid, &self.map)
     }

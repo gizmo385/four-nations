@@ -982,7 +982,7 @@ impl World {
     /// How `u` moves right now. Planning (`flood_from`), walking (`walk`) and the client's view
     /// of it (`stride`) all ask here, so they cannot disagree.
     pub(super) fn rules_for(&self, u: &Unit) -> &MoveRules {
-        rules_for(&self.rules, &self.cart_rules, u)
+        rules_for(&self.rules, &self.cart_rules, &self.fly_rules, u)
     }
 
     pub(super) fn finish_need(&mut self, i: usize) {
@@ -1034,7 +1034,7 @@ impl World {
             return false;
         }
         let speed = self.unit_speed(&self.units[i], defs);
-        let rules = rules_for(&self.rules, &self.cart_rules, &self.units[i]);
+        let rules = rules_for(&self.rules, &self.cart_rules, &self.fly_rules, &self.units[i]);
         let u = &mut self.units[i];
         let Some(route) = u.route.as_mut() else { return false };
         let Some(&next) = route.last() else {
@@ -2031,6 +2031,11 @@ impl World {
     /// means "maybe" (the flood still decides), and it is always true when the unit stands on a
     /// tile it couldn't walk onto, which the cache has no region for.
     fn any_job_in_region(&mut self, i: usize, defs: &Defs) -> bool {
+        // The cache is the walkers' (`World::rules`). A flier (#254) crosses its borders, so it
+        // has nothing to say about where one can reach: let the flood decide.
+        if self.units[i].beast.is_some_and(|b| self.fly_rules.contains_key(&b.id)) {
+            return true;
+        }
         let from = self.units[i].pos;
         self.regions();
         let Some(regions) = self.regions.as_ref() else { return true };
@@ -2353,13 +2358,15 @@ impl World {
 
 /// The one place rail is decided (#135). Every unit runs along rail, loaded or not (owner,
 /// 2026-10-25: rail is a road, not only a freight line). To make it a freight line again, return
-/// `cart` only when `_u.carrying.is_some()` and `_on_foot` otherwise.
+/// `cart` only when `_u.carrying.is_some()` and `_on_foot` otherwise. A flying beast (#254,
+/// `[beast.flight]`) flies by its row's own rules instead, rail or not.
 pub(super) fn rules_for<'a>(
     _on_foot: &'a MoveRules,
     cart: &'a MoveRules,
-    _u: &Unit,
+    fly: &'a BTreeMap<crate::beast::BeastId, MoveRules>,
+    u: &Unit,
 ) -> &'a MoveRules {
-    cart
+    u.beast.and_then(|b| fly.get(&b.id)).unwrap_or(cart)
 }
 
 /// `claim_job`'s tiers, lowest first: a study seat (#284) is filler for hands with nothing more

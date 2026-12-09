@@ -227,7 +227,9 @@ fn beast(session: &Session, unit: &Unit) -> Inspected {
         .collect();
     let tail = format!("({}, {})", view.tile.x, view.tile.y);
     let ground = ground_phrase(session, view.tile).unwrap_or_default().to_lowercase();
-    let standing = vec![Part::Standing { text: format!("Standing on {ground}"), tail }];
+    // A sky bison over a ridge or a lake (#254) is in the air, not standing.
+    let verb = if session.world.is_flying(unit) { "Flying over" } else { "Standing on" };
+    let standing = vec![Part::Standing { text: format!("{verb} {ground}"), tail }];
     Inspected {
         title: view.name,
         right: "Beast".to_owned(),

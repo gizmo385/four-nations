@@ -60,6 +60,10 @@ pub struct BeastDef {
     /// Its own speed (`move_speed` units); `None` is the settlement's `move_speed`.
     pub speed: Option<f32>,
     pub work: BeastWork,
+    /// `[beast.flight]` (#254, docs/design/sky-bison.md): the move rules it flies by, or `None`
+    /// for a beast that walks like a settler. Built once from the row's `over` list: every
+    /// terrain it names costs 1, and resources (trees, rocks) never block it.
+    pub flight: Option<crate::path::MoveRules>,
 }
 
 /// The greatest `speed` a row may name: the same ceiling a track has.
@@ -82,6 +86,14 @@ struct RawBeast {
     speed: Option<f32>,
     haul: Option<RawHaul>,
     bend: Option<RawBend>,
+    #[serde(default)]
+    flight: Option<RawFlight>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFlight {
+    over: Vec<String>,
 }
 
 #[derive(Deserialize)]
@@ -147,6 +159,23 @@ impl BeastFile {
                 }
                 _ => return err("needs exactly one of [beast.haul] and [beast.bend]"),
             };
+            let flight = match raw.flight {
+                None => None,
+                Some(f) => {
+                    if f.over.is_empty() {
+                        return err("flight.over must name at least one terrain");
+                    }
+                    let mut rules = crate::path::MoveRules::default();
+                    rules.resources_block = false;
+                    for name in &f.over {
+                        let Some(t) = crate::defs::Terrain::from_name(name) else {
+                            return err(&format!("flight.over names unknown terrain {name:?}"));
+                        };
+                        rules = rules.with_cost(t, Some(1));
+                    }
+                    Some(rules)
+                }
+            };
             out.push(BeastDef {
                 id: raw.id,
                 name: raw.name,
@@ -154,6 +183,7 @@ impl BeastFile {
                 home,
                 speed: raw.speed,
                 work,
+                flight,
             });
         }
         Ok(out)
@@ -193,6 +223,15 @@ impl Defs {
 
     pub fn beast(&self, id: BeastId) -> &BeastDef {
         &self.beasts[id.0 as usize]
+    }
+
+    /// Every flying beast's move rules (`[beast.flight]`), by row: what `World` hands it.
+    pub fn fly_rules(&self) -> std::collections::BTreeMap<BeastId, crate::path::MoveRules> {
+        self.beasts
+            .iter()
+            .enumerate()
+            .filter_map(|(i, b)| Some((BeastId(i as u16), b.flight.clone()?)))
+            .collect()
     }
 
     /// The row that `nation`'s settlements house in the building `home`, if any.

@@ -478,7 +478,7 @@ No bloodbending. It's a dark art that doesn't fit peaceful progress.
 | `windmills` | 120 | gliders, farming | windmill (grinds grain for more food); power_generation ×1.2 |
 | `air_scooter` | 250 | gliders, meditation | ability: air scooter (a temporary speed burst on the rider, docs/design/bending.md, "Air Nomads: Air Scooter", #143); move_speed ×1.2 |
 | `wind_turbines` | 250 | windmills | Wind Turbine (Air's power source, built anywhere, #204); power_generation ×1.25 |
-| `sky_bison` | 500 | meditation, air_scooter | bison stable; bison haul and fast travel; carry_capacity ×1.3 |
+| `sky_bison` | 500 | meditation, air_scooter | Bison Stable; its sky bison hauls (#205) and flies over mountains and water (#254, docs/design/sky-bison.md); carrying settlers waits on #1141; carry_capacity ×1.3 |
 
 The buildings (`orchard`, `windmill`, `wind_turbine`, `bison_stable`) exist in
 `data/buildings.toml` and are gated by their techs (#28). The orchard works (#142, below), and

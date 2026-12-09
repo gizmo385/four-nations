@@ -176,8 +176,13 @@ impl World {
         else {
             return;
         };
-        let unit = self.units.remove(at);
+        let mut unit = self.units.remove(at);
         let beast = unit.beast.expect("found by its beast");
+        // A flier (#254) caught over water or rock sets down what it carries where its home
+        // stood, so the load lands where settlers can walk to it.
+        if !self.map.get(unit.pos).is_some_and(|t| self.rules.passable(t)) {
+            unit.pos = home;
+        }
         self.release(&unit);
         self.log_event(BeastEvent {
             tick: self.tick,
@@ -205,6 +210,13 @@ impl World {
             return;
         }
         self.beast_rests(i, defs);
+    }
+
+    /// Whether `u` is a flying beast (#254, `[beast.flight]`) in the air over ground nobody can
+    /// walk on: a mountain, the sea, a lake. The inspector says "Flying over" for it.
+    pub fn is_flying(&self, u: &Unit) -> bool {
+        u.beast.is_some_and(|b| self.fly_rules.contains_key(&b.id))
+            && !self.map.get(u.pos).is_some_and(|t| self.rules.passable(t))
     }
 
     /// Walks beast `i` back to its home's door, and stands there once it arrives.
@@ -345,3 +357,6 @@ mod tests;
 
 #[cfg(test)]
 mod mole_tests;
+
+#[cfg(test)]
+mod flight_tests;
