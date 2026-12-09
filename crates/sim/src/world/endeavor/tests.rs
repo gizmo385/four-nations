@@ -142,12 +142,13 @@ fn a_building_over_several_tiles_counts_once() {
 fn every_building_counts_only_kinds_distinct_and_finished() {
     let defs = Defs::bundled();
     let mut w = world(Nation::Earth, 1, &defs);
-    // Earth reaches 14 kinds today (4 shared, the Herb Garden, the Map Room, earth_wall, rail,
-    // the shared Workshop, the Mine Shaft, the Deep Mine, the Hot Spring Mill, the Terrace and
-    // the shared Cistern); spare = 1 makes the target 13 (`docs/design/materials.md` section 6,
-    // #272, #354; the Workshop, #369; the mines, #373; the Map Room, #402; the Herb Garden, #390;
-    // the mill, #448; the Terrace, #372; the Cistern, #431).
-    assert_eq!(progress(&w, &defs, "building_kinds"), (0, 13, false));
+    // Earth reaches 15 kinds today (4 shared, the Herb Garden, the Map Room, earth_wall, rail,
+    // the shared Workshop, the Mine Shaft, the Deep Mine, the Hot Spring Mill, the Terrace, the
+    // shared Cistern and the Flood Barrier); spare = 1 makes the target 14 (`docs/design/
+    // materials.md` section 6, #272, #354; the Workshop, #369; the mines, #373; the Map Room,
+    // #402; the Herb Garden, #390; the mill, #448; the Terrace, #372; the Cistern, #431; the
+    // Flood Barrier, #136).
+    assert_eq!(progress(&w, &defs, "building_kinds"), (0, 14, false));
     put(&mut w, &defs, "bed", at(3, 3));
     put(&mut w, &defs, "bed", at(4, 3));
     put(&mut w, &defs, "campfire", at(5, 3));
@@ -187,11 +188,12 @@ fn every_building_targets_are_computed_per_nation() {
     // (#369), Map Room (#402) and Herb Garden (#390), the Mine Shaft and Deep Mine for Earth
     // (#373), the Healing Hut and Fishing Dock for Water (#375, #374), and the Tide Mill for
     // Water (#200), the Hot Spring Mill and Terrace for Earth (#448, #372), and the shared
-    // Cistern (#431), and the Spirit Oasis for Water (#202)): Air 12, Water 14, Earth 14 and Fire 13 reachable, minus the bundled sign's
+    // Cistern (#431), the Spirit Oasis for Water (#202), and the Flood Barrier for Earth (#136)): Air
+    // 12, Water 14, Earth 15 and Fire 13 reachable, minus the bundled sign's
     // `spare = 1`.
     assert_eq!(
         targets,
-        [(Nation::Air, 11), (Nation::Water, 13), (Nation::Earth, 13), (Nation::Fire, 12)]
+        [(Nation::Air, 11), (Nation::Water, 13), (Nation::Earth, 14), (Nation::Fire, 12)]
     );
 }
 

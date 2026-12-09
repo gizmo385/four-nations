@@ -5,6 +5,7 @@
 │   Campfire         3 Wood                     1x1   Fire Making                                                      │
 │   Map Room         12 Wood                    2x2   Cartography                                                      │
 │   Earth Wall       3 Stone                    1x1   Earthen Walls                                                    │
+│   Flood Barrier    3 Stone                    1x1   Earthen Walls                                                    │
 │   Rail             2 Stone                    1x1   Earth Rail                                                       │
 │   Farm Plot        2 Wood                     1x1   Farming                                                          │
 │   Workshop         8 Wood, 4 Stone            2x2   Carpentry                                                        │
@@ -24,7 +25,6 @@
 │   Earth Tent       4 Stone                    1x1   Earth Tents                                                      │
 │   Terrace          4 Stone                    1x1   Earth Shaping                                                    │
 │   Cistern          6 Stone                    1x1   Pottery                                                          │
-│                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │

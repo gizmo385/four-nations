@@ -441,6 +441,12 @@ glyph = "▓"
 ascii = "#"
 fg = [176, 160, 120]
 
+# The Flood Barrier (#136): a low levee of packed earth, walkable, that stops a spring flood.
+[building.flood_barrier]
+glyph = "≡"
+ascii = "="
+fg = [168, 140, 96]
+
 # Badgermole Ways' den (Earth, horizons phase 2): a burrow mouth in the rock.
 [building.badgermole_den]
 glyph = "∪"

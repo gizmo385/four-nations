@@ -69,8 +69,9 @@ something else changed in the meantime is left as it is.
 The spread never enters, and so never passes, a tile holding:
 
 - **A finished solid building** (an earth wall, a house). Water flows around buildings.
-- **A finished building listed in `[flood].barriers`.** This is for #136's flood barrier, a
-  levee settlers can walk over that still holds the water. The list is empty until #136.
+- **A finished building listed in `[flood].barriers`.** That is the **Flood Barrier** (#136),
+  Earth's under `earthen_walls`: a 1x1 earthen levee (3 stone, 20 s) that settlers walk over but
+  the water stops at.
 
 A building site doesn't block anything until it is finished. A line of barriers between the
 river and a field keeps the field dry, as long as the water can't reach around its ends within
@@ -87,6 +88,5 @@ river and a field keeps the field dry, as long as the water can't reach around i
 
 ## Out of scope
 
-- The flood barrier building itself (#136).
 - Seasons and weather as a system, rain, and dry seasons.
 - Destructive floods, which the owner decided against.

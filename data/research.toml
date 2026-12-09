@@ -238,10 +238,10 @@ nation = "earth"
 teachable = true
 cost = 120
 prereqs = ["earth_shaping", "masonry"]
-# Later: buildings = ["flood_barrier"] once floods give it a job to do (#136, #199). The terrace
-# moved to `earth_shaping` (#372).
+# The Flood Barrier (#136) holds back spring floods (#199). The terrace moved to `earth_shaping`
+# (#372).
 [tech.unlocks]
-buildings = ["earth_wall"]
+buildings = ["earth_wall", "flood_barrier"]
 modifiers = { construction = 1.25 }
 
 [[tech]]
