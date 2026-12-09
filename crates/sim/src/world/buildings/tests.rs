@@ -119,6 +119,7 @@ fn a_building_fire_replaces_a_flame_on_its_anchor() {
         size: [1, 1],
         cooks: true,
         ability: None,
+        keeper: None,
     };
     w.light_heat_source(flame);
     w.light_heat_source(HeatSource { pos: at(6, 4), ..flame });

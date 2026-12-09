@@ -204,6 +204,7 @@ fn restoke_below_defaults_to_always_restoke() {
             seek_tiles: 1,
             restoke_below: 1.0,
             cooks: true,
+            eternal: false,
         }
     );
     let heat_aura = ability(
@@ -236,6 +237,7 @@ fn cooks_defaults_to_true_and_can_be_turned_off() {
             seek_tiles: 1,
             restoke_below: 1.0,
             cooks: true,
+            eternal: false,
         }
     );
     let defs = load(&heat_source("cooks=false"), "").unwrap();
@@ -313,9 +315,9 @@ fn mastery_rejects_bad_numbers() {
 /// (#360): the bundled Fire and Water both have exactly 3.
 #[test]
 fn master_forms_cannot_exceed_a_nations_own_ability_count() {
-    // Each nation's fewest is 4 since the festivals (#365).
-    let e = err_of(tweaked("master_forms = 3", "master_forms = 5"));
-    assert!(e.contains("master_forms (5)") && e.contains("has abilities (4)"), "{e}");
+    // Each nation's fewest is 5 since the festivals (#365) and master techniques (#366).
+    let e = err_of(tweaked("master_forms = 3", "master_forms = 6"));
+    assert!(e.contains("master_forms (6)") && e.contains("has abilities (5)"), "{e}");
 }
 
 /// `[mastery.titles]` must cover every nation, and name no other (#360).

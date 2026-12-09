@@ -156,6 +156,7 @@ fn a_bend_spends_chi_only_when_it_completes() {
             pos: at(6, 2),
             outcome: BendOutcome::Done,
             moved: None,
+            end: None,
         }
     );
     assert_eq!(w.units[0].chi, 60.0);

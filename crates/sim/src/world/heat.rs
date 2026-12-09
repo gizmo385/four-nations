@@ -28,6 +28,10 @@
 //!   special case. It differs in one way: nobody walks to it (`warm_sleep_route`), because it
 //!   moves. It ends with its time, or with its carrier.
 //!
+//! Fire's Eternal Flame (#366) is a Hearthflame with a keeper: its `until` is `FOREVER`, and it
+//! goes out only when its keeper dies (`tick_heat`). Each keeper has at most one; kindling
+//! another moves it (`light_eternal_flame`).
+//!
 //! A source is lit while `tick < until`. Radius is Chebyshev (a square), like the rest of the
 //! bending ranges, measured from every tile the source covers: a building's whole footprint
 //! (#208). Nothing here blocks movement.
@@ -72,15 +76,21 @@ pub struct HeatSource {
     /// flame); nothing in `fn_sim` reads it.
     #[serde(default)]
     pub ability: Option<AbilityId>,
+    /// Who keeps it lit, for an eternal flame (#366): it burns while they live, and goes out
+    /// when they die. `None` for every other source, and not written to a save then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub keeper: Option<UnitId>,
 }
 
 impl HeatSource {
-    /// The `until` of a source that never goes out: a building's fire.
+    /// The `until` of a source that never goes out on its own: a building's fire, or an eternal
+    /// flame (which goes out with its keeper instead, #366).
     pub const FOREVER: u64 = u64::MAX;
 
-    /// Never goes out: it belongs to a building, rather than being a timed flame.
+    /// Never goes out: it belongs to a building, rather than being a flame. An eternal flame
+    /// (#366) isn't permanent in this sense: it is a flame on the map, and dies with its keeper.
     pub fn is_permanent(&self) -> bool {
-        self.until == Self::FOREVER
+        self.until == Self::FOREVER && self.keeper.is_none()
     }
 
     fn lit_at(&self, tick: u64) -> bool {
@@ -125,7 +135,8 @@ pub struct Glow {
 pub struct Flame {
     pub pos: Pos,
     pub radius: u32,
-    /// In-game seconds until it goes out.
+    /// In-game seconds until it goes out: infinite for an eternal flame (#366), whose keeper
+    /// `World::flame_keeper` names.
     pub seconds_left: f32,
     /// Which ability lit it (#362): `None` for a save from before the split, which predates
     /// Earth Tent and Air Shield and so can only have meant Hearthflame.
@@ -142,7 +153,10 @@ impl World {
             .map(|s| Flame {
                 pos: s.pos,
                 radius: s.radius,
-                seconds_left: (s.until - self.tick) as f32 / TICKS_PER_SECOND as f32,
+                seconds_left: match s.keeper {
+                    Some(_) => f32::INFINITY,
+                    None => (s.until - self.tick) as f32 / TICKS_PER_SECOND as f32,
+                },
                 ability: s.ability,
             })
             .collect()
@@ -191,6 +205,7 @@ impl World {
             size: ONE_BY_ONE,
             cooks: true,
             ability: None,
+            keeper: None,
         });
         fixed.chain(carried)
     }
@@ -226,6 +241,25 @@ impl World {
         self.heat.insert(source.pos, source);
     }
 
+    /// Lights an eternal flame (#366) kept by `source.keeper`, putting out the one it already
+    /// kept, if any: each keeper has at most one, so kindling another moves it.
+    pub(super) fn light_eternal_flame(&mut self, source: HeatSource) {
+        if let Some(keeper) = source.keeper {
+            self.heat.retain(|_, s| s.keeper != Some(keeper));
+        }
+        self.light_heat_source(source);
+    }
+
+    /// Who keeps the eternal flame on `pos` lit (#366), if one burns there.
+    pub fn flame_keeper(&self, pos: Pos) -> Option<UnitId> {
+        self.heat.get(&pos).and_then(|s| s.keeper)
+    }
+
+    /// The eternal flame `keeper` keeps lit (#366), if any.
+    pub fn eternal_flame_of(&self, keeper: UnitId) -> Option<Pos> {
+        self.heat.values().find(|s| s.keeper == Some(keeper)).map(|s| s.pos)
+    }
+
     /// Re-derives the radius of every building's fire from the current `heating` modifier, for
     /// when research changes it. A finished building's fire is lit by `put_building`
     /// (`world/buildings.rs`) and kept on its record.
@@ -244,11 +278,13 @@ impl World {
         self.anchored(pos).and_then(|b| b.heat).or_else(|| self.heat.get(&pos).copied())
     }
 
-    /// Drops the sources whose time is up, and the auras whose time is up or whose carrier died.
+    /// Drops the sources whose time is up or whose keeper died (an eternal flame, #366), and the
+    /// auras whose time is up or whose carrier died.
     pub(super) fn tick_heat(&mut self) {
         if !self.heat.is_empty() {
-            let now = self.tick;
-            self.heat.retain(|_, s| s.lit_at(now));
+            let (now, units) = (self.tick, &self.units);
+            let alive = |id: &UnitId| units.binary_search_by_key(id, |u| u.id).is_ok();
+            self.heat.retain(|_, s| s.lit_at(now) && s.keeper.as_ref().is_none_or(alive));
         }
         if !self.auras.is_empty() {
             let (now, units) = (self.tick, &self.units);

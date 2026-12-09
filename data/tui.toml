@@ -63,6 +63,14 @@ ascii = "_"
 fg = [190, 160, 120]
 bg = [32, 28, 26]
 
+# Sea, river or lake frozen into a walkway by Water's Ice Bridge (#366): pale crosshatch on a
+# frosted blue, so it reads as water you can walk on.
+[terrain.ice]
+glyph = "▒"
+ascii = "#"
+fg = [225, 242, 255]
+bg = [52, 84, 112]
+
 # Bare land, by biome.
 [biome.plains]
 glyph = ","

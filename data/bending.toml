@@ -550,3 +550,70 @@ rank = "adept"
 [ability.effect]
 kind = "festival"
 cooldown_minutes = 30.0
+
+# Master techniques (#366, docs/design/bending.md, "More abilities and the route to mastery"):
+# each nation's grand version of what its novices do, for masters only.
+
+[[ability]]
+id = "eternal_flame"
+nation = "fire"
+name = "Eternal Flame"
+verb = "Kindle the eternal flame"
+description = "A Hearthflame that never goes out while its keeper lives. Each master keeps one; kindling another moves it."
+chi = 90.0
+work = 30.0
+rank = "master"
+[ability.effect]
+kind = "heat_source"
+eternal = true
+duration_minutes = 8.0    # unused while eternal; the restoke check reads it as a fresh burn
+radius = 3
+sleep_bonus = 1.5
+seek_tiles = 20
+
+[[ability]]
+id = "whirlwind"
+nation = "air"
+name = "Whirlwind"
+verb = "Raise a whirlwind"
+description = "Sweep every stack nearby into the stockpiles at once."
+chi = 50.0
+work = 6.0
+rank = "master"
+magnitude_modifier = "power_generation"   # scales range
+[ability.effect]
+kind = "wind_carry"
+range = 8                 # tiles, Chebyshev, from each stack
+radius = 3                # stacks within this many tiles of the target are blown
+
+[[ability]]
+id = "causeway"
+nation = "earth"
+name = "Causeway"
+verb = "Raise a causeway"
+description = "Raise a line of river or lake into stepping stones, out from the bank, in one bend."
+chi = 80.0
+work = 30.0
+rank = "master"
+speed_modifier = "earthworks"
+[ability.effect]
+kind = "reshape"
+from = ["river", "lake"]
+to = "ford"
+line = 5
+
+[[ability]]
+id = "ice_bridge"
+nation = "water"
+name = "Ice Bridge"
+verb = "Freeze a bridge"
+description = "Freeze a line of sea, river or lake into walkable ice, out from the shore. It never thaws."
+chi = 80.0
+work = 20.0
+rank = "master"
+speed_modifier = "water_work"
+[ability.effect]
+kind = "reshape"
+from = ["water", "river", "lake"]
+to = "ice"
+line = 6

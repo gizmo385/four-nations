@@ -6,7 +6,7 @@
 │   Metalbend                  Needs Metalbending                                                                      │
 │   Camp Shelter               Needs Earth Shaping                                                                     │
 │   Stone Lanterns  no adept   Needs an Earthbender                                                                    │
-│                                                                                                                      │
+│   Causeway        no master  Needs an Earthbending Master                                                            │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │

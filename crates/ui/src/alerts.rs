@@ -1388,8 +1388,15 @@ mod tests {
         let ability = ability_for_nation(&s.defs, Nation::Earth).unwrap();
         let unit = s.world.units[0].id;
         let pos = Pos::new(5, 3);
-        let done =
-            BendEvent { tick: 0, unit, ability, pos, outcome: BendOutcome::Done, moved: None };
+        let done = BendEvent {
+            tick: 0,
+            unit,
+            ability,
+            pos,
+            outcome: BendOutcome::Done,
+            moved: None,
+            end: None,
+        };
         let line = describe_bend_event(&s, &done);
         assert!(line.contains(&s.world.units[0].name), "{line}");
         assert!(line.contains("(5, 3)"), "{line}");
@@ -1419,6 +1426,7 @@ mod tests {
             pos: Pos::new(5, 3),
             outcome: BendOutcome::Done,
             moved: None,
+            end: None,
         };
         let line = describe_bend_event(&s, &done);
         assert!(!line.contains(" - bend "), "{line}");
@@ -2155,6 +2163,7 @@ mod tests {
                 pos: Pos::new(1, 1),
                 outcome: BendOutcome::Done,
                 moved: None,
+                end: None,
             }),
             Event::Tech(TechCompleted { tech, tick }),
         ];

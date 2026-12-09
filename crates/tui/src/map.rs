@@ -84,6 +84,11 @@ enum Shape {
     Patch,
     /// The tile, and the stockpile tile a stack moved to, if any (Wind Carry).
     Moved,
+    /// The straight line from the tile to the far end the bend reached (Causeway, Ice Bridge,
+    /// #366).
+    Line,
+    /// The square of the effect's `radius` around the tile (Whirlwind, #366).
+    Area,
 }
 
 /// The highlight shape of each ability, by its id in `data/bending.toml`. Mirrors the client's
@@ -114,6 +119,10 @@ const HIGHLIGHTS: &[(&str, Shape)] = &[
     ("moon_festival", Shape::Target),
     ("stone_lanterns", Shape::Target),
     ("airball", Shape::Target),
+    ("eternal_flame", Shape::Target),
+    ("whirlwind", Shape::Area),
+    ("causeway", Shape::Line),
+    ("ice_bridge", Shape::Line),
 ];
 
 /// The highlight shape of ability `id`, if it has one.
@@ -121,14 +130,41 @@ fn shape_of(id: &str) -> Option<Shape> {
     HIGHLIGHTS.iter().find(|(a, _)| *a == id).map(|(_, s)| *s)
 }
 
-/// The tiles `shape` covers for a bend that landed on `pos`, having moved `moved` (Wind Carry).
-fn shape_tiles(shape: Shape, pos: Pos, moved: Option<Moved>) -> Vec<Pos> {
+/// The square of tiles within `r` (Chebyshev) of `pos`.
+fn square(pos: Pos, r: i32) -> Vec<Pos> {
+    (-r..=r).flat_map(|dy| (-r..=r).map(move |dx| Pos::new(pos.x + dx, pos.y + dy))).collect()
+}
+
+/// What a landed bend reports beyond its tile, for [`shape_tiles`]: the stack Wind Carry moved,
+/// the far end of a Causeway's or Ice Bridge's line, and the effect's radius (Whirlwind).
+#[derive(Clone, Copy, Default)]
+struct Reach {
+    moved: Option<Moved>,
+    end: Option<Pos>,
+    radius: u32,
+}
+
+/// The tiles `shape` covers for a bend that landed on `pos`.
+fn shape_tiles(shape: Shape, pos: Pos, reach: Reach) -> Vec<Pos> {
     match shape {
         Shape::Target => vec![pos],
-        Shape::Patch => (-1..=1)
-            .flat_map(|dy| (-1..=1).map(move |dx| Pos::new(pos.x + dx, pos.y + dy)))
-            .collect(),
-        Shape::Moved => std::iter::once(pos).chain(moved.map(|m| m.to)).collect(),
+        Shape::Patch => square(pos, 1),
+        Shape::Moved => std::iter::once(pos).chain(reach.moved.map(|m| m.to)).collect(),
+        Shape::Line => {
+            let end = reach.end.unwrap_or(pos);
+            let (dx, dy) = ((end.x - pos.x).signum(), (end.y - pos.y).signum());
+            let n = (end.x - pos.x).abs().max((end.y - pos.y).abs());
+            (0..=n).map(|i| Pos::new(pos.x + dx * i, pos.y + dy * i)).collect()
+        }
+        Shape::Area => square(pos, reach.radius as i32),
+    }
+}
+
+/// The radius a bend's [`Shape::Area`] covers: its effect's own, if it has one.
+fn effect_radius(effect: &fn_sim::bending::Effect) -> u32 {
+    match effect {
+        fn_sim::bending::Effect::WindCarry { radius, .. } => *radius,
+        _ => 0,
     }
 }
 
@@ -153,7 +189,9 @@ fn cast_highlights(session: &Session) -> BTreeSet<Pos> {
             _ => None,
         })
         .filter_map(|e| {
-            shape_of(&defs.ability(e.ability).id).map(|s| shape_tiles(s, e.pos, e.moved))
+            let def = defs.ability(e.ability);
+            let reach = Reach { moved: e.moved, end: e.end, radius: effect_radius(&def.effect) };
+            shape_of(&def.id).map(|s| shape_tiles(s, e.pos, reach))
         })
         .flatten()
         .collect()
@@ -1253,7 +1291,7 @@ mod tests {
     #[test]
     fn a_target_shape_is_just_the_landed_tile() {
         let pos = Pos::new(5, 5);
-        assert_eq!(shape_tiles(Shape::Target, pos, None), vec![pos]);
+        assert_eq!(shape_tiles(Shape::Target, pos, Reach::default()), vec![pos]);
     }
 
     /// A newcomer of another nation (#240) draws in its own nation's colour, not the
@@ -1307,7 +1345,7 @@ mod tests {
     #[test]
     fn a_patch_shape_is_the_3x3_block_around_it() {
         let pos = Pos::new(5, 5);
-        let tiles = shape_tiles(Shape::Patch, pos, None);
+        let tiles = shape_tiles(Shape::Patch, pos, Reach::default());
         assert_eq!(tiles.len(), 9);
         for dy in -1..=1 {
             for dx in -1..=1 {
@@ -1319,9 +1357,16 @@ mod tests {
     #[test]
     fn a_moved_shape_is_the_landed_tile_and_where_the_stack_went() {
         let pos = Pos::new(5, 5);
-        assert_eq!(shape_tiles(Shape::Moved, pos, None), vec![pos], "nothing to carry it to");
+        let none = Reach::default();
+        assert_eq!(shape_tiles(Shape::Moved, pos, none), vec![pos], "nothing to carry it to");
         let moved = Moved { to: Pos::new(9, 5), item: ItemId(0), count: 3 };
-        assert_eq!(shape_tiles(Shape::Moved, pos, Some(moved)), vec![pos, moved.to]);
+        let carried = Reach { moved: Some(moved), ..none };
+        assert_eq!(shape_tiles(Shape::Moved, pos, carried), vec![pos, moved.to]);
+        // A causeway's line, and a whirlwind's square (#366).
+        let line = Reach { end: Some(Pos::new(pos.x + 3, pos.y)), ..none };
+        assert_eq!(shape_tiles(Shape::Line, pos, line).len(), 4);
+        assert_eq!(shape_tiles(Shape::Line, pos, none), vec![pos]);
+        assert_eq!(shape_tiles(Shape::Area, pos, Reach { radius: 3, ..none }).len(), 49);
     }
 
     /// A 2x2 study hall (#226) with both its seats filled draws the digit `2`, in the hall's own

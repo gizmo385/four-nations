@@ -203,6 +203,7 @@ mod tests {
                         Terrain::Coast => ',',
                         Terrain::Tunnel => '_',
                         Terrain::Canal => 'c',
+                        Terrain::Ice => 'i',
                     })
                     .collect()
             })

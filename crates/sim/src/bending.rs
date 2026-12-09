@@ -253,7 +253,18 @@ pub enum Effect {
     /// bend. And when the target is walkable but `to` isn't (a canal cut into land), the bender
     /// stands beside it, the cut waits until no unit stands on the tile, and a cut that would
     /// split the land in two is refused.
-    Reshape { from: Vec<Terrain>, to: Terrain, revert_minutes: Option<f32>, source: Vec<Terrain> },
+    ///
+    /// `line` (Causeway and Ice Bridge, #366; 1 for every other reshape) reshapes up to that many
+    /// tiles in one bend: the target, then on in a straight line away from its bank (its first
+    /// passable 4-neighbour, in N, E, S, W order), stopping at the first tile that isn't one of
+    /// `from` or has something in the way. A `line` above 1 needs that bank, so no chain.
+    Reshape {
+        from: Vec<Terrain>,
+        to: Terrain,
+        revert_minutes: Option<f32>,
+        source: Vec<Terrain>,
+        line: u32,
+    },
     /// Cuts `count` of `item` from a tile of one of `from` terrains beside passable ground
     /// (Water's "Cut Ice", #364): the target itself (river, lake or sea) isn't walkable, so the
     /// yield drops on the tile the bender actually stood on to reach it, not on the target.
@@ -276,6 +287,10 @@ pub enum Effect {
     /// restoke rule (#359): designating a lit source with more than that share of a fresh burn
     /// still left is refused, so restoking only ever shortens the wasted tail instead of
     /// resetting it outright.
+    ///
+    /// `eternal` (Fire's Eternal Flame, #366) ignores `duration_minutes`: the source burns as
+    /// long as its keeper (the caster) lives and goes out when they die. Each keeper has at most
+    /// one, so kindling another moves it.
     HeatSource {
         duration_minutes: f32,
         radius: u32,
@@ -283,6 +298,7 @@ pub enum Effect {
         seek_tiles: u32,
         restoke_below: f32,
         cooks: bool,
+        eternal: bool,
     },
     /// A warmth aura on the bender that follows them (Fire's "Inner Fire", #123): meals eaten
     /// within `radius` tiles of the carrier are cooked and sleep there is better, for
@@ -291,7 +307,10 @@ pub enum Effect {
     /// to the carrier's own aura instead of a tile.
     HeatAura { duration_minutes: f32, radius: u32, sleep_bonus: f32, restoke_below: f32 },
     /// Blow a ground stack into a stockpile (Air's "Wind Carry"). The magnitude scales `range`.
-    WindCarry { range: u32 },
+    /// A `radius` above 0 (Air's "Whirlwind", #366) blows every ground stack within that many
+    /// tiles (Chebyshev) of the target instead, in `(y, x)` order, each to its own nearest
+    /// stockpile in range.
+    WindCarry { range: u32, radius: u32 },
     /// A burst of speed on the caster (Air's "Air Scooter", #143): for `duration_minutes`, the
     /// caster's `move_speed` is multiplied by `multiplier` on top of everything else. Ends with
     /// its timer, not with distance covered. The magnitude scales `duration_minutes`, by
@@ -408,7 +427,7 @@ impl AbilityDef {
     /// other ability.
     pub fn cut(&self) -> Option<Cut<'_>> {
         match &self.effect {
-            Effect::Reshape { from, to, revert_minutes, source } if !source.is_empty() => {
+            Effect::Reshape { from, to, revert_minutes, source, .. } if !source.is_empty() => {
                 Some(Cut { from, to: *to, source, permanent: revert_minutes.is_none() })
             }
             _ => None,
@@ -426,6 +445,8 @@ enum RawEffect {
         revert_minutes: Option<f32>,
         #[serde(default)]
         source: Option<Vec<Terrain>>,
+        #[serde(default = "one_tile")]
+        line: u32,
     },
     DrawItem {
         from: Vec<Terrain>,
@@ -449,6 +470,8 @@ enum RawEffect {
         restoke_below: f32,
         #[serde(default = "always_cooks")]
         cooks: bool,
+        #[serde(default)]
+        eternal: bool,
     },
     HeatAura {
         duration_minutes: f32,
@@ -459,6 +482,8 @@ enum RawEffect {
     },
     WindCarry {
         range: u32,
+        #[serde(default)]
+        radius: u32,
     },
     Scooter {
         duration_minutes: f32,
@@ -554,6 +579,12 @@ fn full_restoke() -> f32 {
 /// shelters (Earth Tent, Air Shield) off of it.
 fn always_cooks() -> bool {
     true
+}
+
+/// The default `line` for `reshape`: just the target tile, as every reshape was before
+/// Causeway and Ice Bridge (#366).
+fn one_tile() -> u32 {
+    1
 }
 
 /// Whether `v` is a share of a duration in `(0, 1]`, as `restoke_below` must be.
@@ -680,7 +711,7 @@ fn resolve_effect(
 ) -> Result<Effect, DefsError> {
     let err = |msg: &str| Err(DefsError(format!("bending.toml: ability {ability}: {msg}")));
     Ok(match raw {
-        RawEffect::Reshape { from, to, revert_minutes, source } => {
+        RawEffect::Reshape { from, to, revert_minutes, source, line } => {
             if from.is_empty() {
                 return err("reshape needs at least one `from` terrain");
             }
@@ -693,8 +724,14 @@ fn resolve_effect(
             if source.as_ref().is_some_and(|s| s.is_empty()) {
                 return err("reshape `source` needs at least one terrain");
             }
+            if line == 0 {
+                return err("reshape line must be at least 1");
+            }
+            if line > 1 && source.is_some() {
+                return err("reshape `line` and `source` can't be used together");
+            }
             let source = source.unwrap_or_default();
-            Effect::Reshape { from, to, revert_minutes, source }
+            Effect::Reshape { from, to, revert_minutes, source, line }
         }
         RawEffect::DrawItem { from, item, count } => {
             if from.is_empty() {
@@ -755,6 +792,7 @@ fn resolve_effect(
             seek_tiles,
             restoke_below,
             cooks,
+            eternal,
         } => {
             if !positive(duration_minutes) || radius == 0 {
                 return err("heat_source duration_minutes and radius must be positive");
@@ -772,6 +810,7 @@ fn resolve_effect(
                 seek_tiles,
                 restoke_below,
                 cooks,
+                eternal,
             }
         }
         RawEffect::HeatAura { duration_minutes, radius, sleep_bonus, restoke_below } => {
@@ -786,11 +825,11 @@ fn resolve_effect(
             }
             Effect::HeatAura { duration_minutes, radius, sleep_bonus, restoke_below }
         }
-        RawEffect::WindCarry { range } => {
+        RawEffect::WindCarry { range, radius } => {
             if range == 0 {
                 return err("wind_carry range must be at least 1");
             }
-            Effect::WindCarry { range }
+            Effect::WindCarry { range, radius }
         }
         RawEffect::Scooter { duration_minutes, multiplier } => {
             if !positive(duration_minutes) {
