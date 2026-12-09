@@ -700,6 +700,11 @@ pub struct World {
     /// The tick of the last newcomer, for `[growth.draw].min_gap_minutes`.
     #[serde(default)]
     last_arrival: Option<u64>,
+    /// The tick the last festival finished (`Effect::Festival`, #365), for its settlement-wide
+    /// `cooldown_minutes`. Not saved while `None`, so a save from before festivals, or one
+    /// that never held one, reads and writes the same as before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    last_festival: Option<u64>,
     /// Picks which tile an orchard plants next (`orchard.plant`).
     #[serde(default = "orchard::default_rng")]
     orchard_rng: SimRng,
@@ -819,6 +824,7 @@ impl World {
             draw_carry: 0,
             steered: Vec::new(),
             last_arrival: None,
+            last_festival: None,
             orchard_rng: orchard::new_rng(seed),
             sprout_rng: rng::stream(seed, "bending.sprout"),
             growth_rng: population::new_rng(seed),

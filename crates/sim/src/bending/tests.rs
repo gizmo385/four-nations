@@ -32,10 +32,14 @@ fn bundled_abilities_load_one_signature_per_nation() {
     assert_eq!(defs.chi.regen_per_minute, 2.0);
     assert_eq!(defs.chi.sleep_regen_per_minute, 8.0);
     for n in Nation::ALL {
-        // A signature ability needs no research, and each nation has exactly one. Others come
-        // from the branch techs (Fire's Inner Fire, from Dancing Dragon).
-        let signature: Vec<_> =
-            defs.abilities.iter().filter(|a| a.nation == n && a.unlocked_by.is_none()).collect();
+        // A signature ability needs no research and no rank, and each nation has exactly one.
+        // Others come from the branch techs (Fire's Inner Fire, from Dancing Dragon) or a rank
+        // (the festivals, #365).
+        let signature: Vec<_> = defs
+            .abilities
+            .iter()
+            .filter(|a| a.nation == n && a.unlocked_by.is_none() && a.rank.is_none())
+            .collect();
         assert_eq!(signature.len(), 1, "{n:?}");
     }
     let inner = defs.ability(defs.ability_id("inner_fire").unwrap());
@@ -309,8 +313,9 @@ fn mastery_rejects_bad_numbers() {
 /// (#360): the bundled Fire and Water both have exactly 3.
 #[test]
 fn master_forms_cannot_exceed_a_nations_own_ability_count() {
-    let e = err_of(tweaked("master_forms = 3", "master_forms = 4"));
-    assert!(e.contains("master_forms (4)") && e.contains("has abilities (3)"), "{e}");
+    // Each nation's fewest is 4 since the festivals (#365).
+    let e = err_of(tweaked("master_forms = 3", "master_forms = 5"));
+    assert!(e.contains("master_forms (5)") && e.contains("has abilities (4)"), "{e}");
 }
 
 /// `[mastery.titles]` must cover every nation, and name no other (#360).

@@ -327,7 +327,13 @@ mod tests {
             assert!(rows[first_locked..].iter().all(|r| !r.usable()), "{nation:?}: grouped");
             for r in &rows {
                 assert!(!r.what.is_empty());
-                assert_eq!(r.casters.is_empty(), r.unusable.is_some(), "{r:?}");
+                // Locked behind a tech: no count. Waiting on a rank (the festivals, #365): the
+                // count says nobody holds it ("no adept"), beside what it needs.
+                if s.defs.ability(r.id).rank.is_some() {
+                    assert!(!r.casters.is_empty(), "{r:?}");
+                } else {
+                    assert_eq!(r.casters.is_empty(), r.unusable.is_some(), "{r:?}");
+                }
                 if let Some(why) = &r.unusable {
                     assert!(why.starts_with("Needs "), "{why}");
                 }

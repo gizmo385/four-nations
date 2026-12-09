@@ -326,6 +326,12 @@ pub enum Effect {
     /// `cures_sickness` its sickness ends. Valid only while someone in reach is hurt or sick, so
     /// it can't be cast for nothing. The magnitude scales `health`.
     Heal { radius: u32, health: f32, cures_sickness: bool },
+    /// A festival (each nation's adept expression bend, #365; docs/design/bending.md, "More
+    /// abilities and the route to mastery"): on completion, if growth's own conditions hold (a
+    /// free bed, `food_per_newcomer` in stores), one newcomer arrives now, through the same
+    /// spawn as draw, and eats `newcomer_food`. Draw and its arrival clock are untouched. Refused
+    /// within `cooldown_minutes` of the last festival of any kind, settlement-wide. No magnitude.
+    Festival { cooldown_minutes: f32 },
     /// A cloud over the fields (Call Rain, `cloudbending`, #759): on completion a `Rain` joins
     /// `World::rains`, and every farm plot within `radius` tiles (Chebyshev) of the target grows
     /// `growth_boost` times faster, under the best-boost rule (`World::irrigation_rate`), for
@@ -478,6 +484,9 @@ enum RawEffect {
         health: f32,
         #[serde(default)]
         cures_sickness: bool,
+    },
+    Festival {
+        cooldown_minutes: f32,
     },
     Rain {
         radius: u32,
@@ -822,6 +831,12 @@ fn resolve_effect(
                 return err("heal health must be above 0");
             }
             Effect::Heal { radius, health, cures_sickness }
+        }
+        RawEffect::Festival { cooldown_minutes } => {
+            if !(cooldown_minutes.is_finite() && cooldown_minutes > 0.0) {
+                return err("festival cooldown_minutes must be above 0");
+            }
+            Effect::Festival { cooldown_minutes }
         }
         RawEffect::Rain { radius, growth_boost, minutes } => {
             if !(1..=12).contains(&radius) {

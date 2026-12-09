@@ -472,10 +472,10 @@ impl World {
     /// Can `ability` actually be *designated* right now, given its rank gate (#360, #361),
     /// beyond `check_ability`'s nation and tech checks: most abilities have no `rank` at all,
     /// which this always lets through. Deliberately not folded into `check_ability`, which
-    /// `usable_abilities` (#248) also reads to decide what the Bend tool cycles through and the
-    /// picker lists: a rank-gated ability stays listed and cyclable even while nobody holds the
-    /// rank (docs/design/bending.md "Seeing it", "it stays listed while nobody does"), it's only
-    /// *designating* it that this refuses, so the job never sits forever unclaimable
+    /// the picker reads to decide what it lists: a rank-gated ability stays listed (dimmed, "Needs
+    /// an Earthbender") even while nobody holds the rank (docs/design/bending.md "Seeing it", "it
+    /// stays listed while nobody does"; the Bend tool's `usable_abilities` leaves it out of the
+    /// cycle until someone does, #365). It's only *designating* it that this refuses, so the job never sits forever unclaimable
     /// (`unit_can_bend`'s own `meets_rank` is what a claim re-checks, and would always fail the
     /// same way). The Avatar counts only through his own `[avatar]` list, matching `can_cast`.
     fn check_rank(
@@ -1288,6 +1288,25 @@ impl World {
                     Err("nobody here is hurt or sick")
                 }
             }
+            // Open ground to celebrate on, no festival too recently, and room and food for the
+            // newcomer it draws (#365): a festival that couldn't bring anyone is refused.
+            Effect::Festival { cooldown_minutes } => {
+                let tile = &self.map[pos];
+                let cooldown = minutes_to_ticks_min1(*cooldown_minutes);
+                if !tile.terrain.is_walkable() {
+                    Err("needs open ground to stand on")
+                } else if tile.resource.is_some() || tile.building.is_some() {
+                    Err("something is in the way")
+                } else if self.last_festival.is_some_and(|t| self.tick < t + cooldown) {
+                    Err("a festival was held too recently")
+                } else if !self.has_room_for_newcomer(defs) {
+                    Err("no free bed for a newcomer")
+                } else if self.stored_food(defs) < defs.needs.growth.food_per_newcomer {
+                    Err("not enough food in stores for a newcomer")
+                } else {
+                    Ok(())
+                }
+            }
             // A patch with at least one farm plot in it (#759); rain on bare ground is wasted chi.
             Effect::Rain { radius, .. } => {
                 if self.plots_within(pos, *radius).next().is_some() {
@@ -1532,6 +1551,17 @@ impl World {
                 }
                 None
             }
+            // A newcomer arrives now (#365), as if draw had brought them, but draw and its own
+            // arrival clock (`last_arrival`) are left alone. Validation just checked growth's
+            // conditions, so only a settlement with no walkable tile at all brings nobody.
+            Effect::Festival { .. } => {
+                self.last_festival = Some(self.tick);
+                if self.spawn_newcomer_of(None, defs) {
+                    let newcomer_food = self.knobs(defs).newcomer_food;
+                    self.take_newcomer_food(newcomer_food, defs);
+                }
+                None
+            }
             // A new rain over the same patch replaces the old one, and never adds to it (#759).
             Effect::Rain { radius, growth_boost, minutes } => {
                 let until_tick = self.tick + minutes_to_ticks_min1(minutes * magnitude);
@@ -1693,6 +1723,8 @@ mod cut_ice_tests;
 mod draw_water_tests;
 #[cfg(test)]
 mod earth_tests;
+#[cfg(test)]
+mod festival_tests;
 #[cfg(test)]
 mod fire_tests;
 #[cfg(test)]
