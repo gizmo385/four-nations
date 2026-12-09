@@ -109,6 +109,7 @@ const HIGHLIGHTS: &[(&str, Shape)] = &[
     ("regrow", Shape::Patch),
     ("project", Shape::Target),
     ("call_rain", Shape::Target),
+    ("healing_water", Shape::Target),
 ];
 
 /// The highlight shape of ability `id`, if it has one.
