@@ -70,7 +70,7 @@ fn finish(w: &mut World, defs: &Defs) -> BendOutcome {
     let events = w.bend_events().count();
     for _ in 0..3_000 {
         if w.bend_events().count() > events {
-            return w.bend_events().next_back().unwrap().outcome.clone();
+            return w.bend_events().next_back().unwrap().outcome;
         }
         for u in &mut w.units {
             u.needs = Needs::full(&defs.needs);
