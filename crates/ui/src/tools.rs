@@ -314,11 +314,20 @@ pub fn ability_for_nation(defs: &Defs, nation: Nation) -> Option<AbilityId> {
 }
 
 /// Every ability this settlement can use now (its nation's, with their tech known), in data
-/// order: the signature one first, then what research has unlocked (#123).
+/// order: the signature one first, then what research has unlocked (#123). A rank-gated one
+/// (#360) counts only once someone here holds the rank, the same rule the abilities screen
+/// dims it by (joint bends aside), so the festivals (#365, no tech, `rank = "adept"`) don't join a new game's
+/// Bend tool before anyone could hold one.
 pub fn usable_abilities(session: &Session) -> Vec<AbilityId> {
-    (0..session.defs.abilities.len() as u16)
+    let (world, defs) = (&session.world, &session.defs);
+    (0..defs.abilities.len() as u16)
         .map(AbilityId)
-        .filter(|&id| session.world.check_ability(id, &session.defs).is_ok())
+        .filter(|&id| world.check_ability(id, defs).is_ok())
+        .filter(|&id| {
+            // A joint bend (#759) waits for its pair with a status instead, so it stays.
+            let def = defs.ability(id);
+            def.rank.is_none() || def.is_joint() || world.caster_count(id, defs) > 0
+        })
         .collect()
 }
 

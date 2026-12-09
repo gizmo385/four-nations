@@ -32,6 +32,11 @@
 # 0) and optionally `cures_sickness` (default false); it is valid only while a unit within
 # `radius` of the target is below max health, or sick when it cures sickness.
 #
+# `festival`'s (#365) only field is `cooldown_minutes` (above 0): no festival of any nation can be
+# held again within it, settlement-wide. It has no magnitude. Completing one brings a newcomer
+# now if growth's own conditions hold (a spare bed, `[growth] food_per_newcomer` in stores), and
+# it is refused if they don't, so it can't be cast for nothing.
+#
 # `[mastery]`: the route from novice to master (docs/design/bending.md, "The route: novice,
 # adept, master", #360). A master is `master_bends` finished bends (overridden per nation by
 # `master_bends_per_nation`, #344's numbers, unchanged) in at least `master_forms` different
@@ -489,3 +494,59 @@ kind = "heal"
 radius = 2
 health = 30.0
 cures_sickness = true
+
+# --- #365: festivals, each nation's adept bend (docs/design/bending.md, "More abilities and the
+# route to mastery"; owner decision 2026-11-05: a festival draws a newcomer, at most once per 30
+# minutes across the settlement). No tech: any adept of the nation can hold one. On completion,
+# with a spare bed and food for a newcomer, one arrives now; draw's own clock is unchanged.
+[[ability]]
+id = "fire_days"
+nation = "fire"
+name = "Fire Days"
+verb = "Hold Fire Days"
+description = "Light the sky with a festival of flame. Word of it draws a newcomer."
+chi = 50.0
+work = 20.0
+rank = "adept"
+[ability.effect]
+kind = "festival"
+cooldown_minutes = 30.0
+
+[[ability]]
+id = "moon_festival"
+nation = "water"
+name = "Moon Festival"
+verb = "Hold the Moon Festival"
+description = "Bend water under the moon for everyone to see. Word of it draws a newcomer."
+chi = 50.0
+work = 20.0
+rank = "adept"
+[ability.effect]
+kind = "festival"
+cooldown_minutes = 30.0
+
+[[ability]]
+id = "stone_lanterns"
+nation = "earth"
+name = "Stone Lanterns"
+verb = "Raise the lanterns"
+description = "Raise a path of stone lanterns for a night of celebration. Word of it draws a newcomer."
+chi = 50.0
+work = 20.0
+rank = "adept"
+[ability.effect]
+kind = "festival"
+cooldown_minutes = 30.0
+
+[[ability]]
+id = "airball"
+nation = "air"
+name = "Airball"
+verb = "Play Airball"
+description = "Stage a game of airball. Word of it draws a newcomer."
+chi = 50.0
+work = 20.0
+rank = "adept"
+[ability.effect]
+kind = "festival"
+cooldown_minutes = 30.0

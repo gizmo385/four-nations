@@ -1,11 +1,11 @@
 ┏─────────────────────────────────────────────────── ◆ ABILITIES ◆ ────────────────────────────────────────────────────┓
-│   ABILITY        BENDERS    WHAT IT DOES                                                                             │
-│ ▸ Raise Earth    2 benders  Raise the riverbed into stepping stones.                                                 │
-│   Bore Tunnel               Needs Tunneling                                                                          │
-│   Seismic Sense             Needs Seismic Sense                                                                      │
-│   Metalbend                 Needs Metalbending                                                                       │
-│   Camp Shelter              Needs Earth Shaping                                                                      │
-│                                                                                                                      │
+│   ABILITY         BENDERS    WHAT IT DOES                                                                            │
+│ ▸ Raise Earth     2 benders  Raise the riverbed into stepping stones.                                                │
+│   Bore Tunnel                Needs Tunneling                                                                         │
+│   Seismic Sense              Needs Seismic Sense                                                                     │
+│   Metalbend                  Needs Metalbending                                                                      │
+│   Camp Shelter               Needs Earth Shaping                                                                     │
+│   Stone Lanterns  no adept   Needs an Earthbender                                                                    │
 │                                                                                                                      │
 │                                                                                                                      │
 │                                                                                                                      │
