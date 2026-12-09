@@ -640,6 +640,16 @@ impl UiState {
         session.world.units.iter().find(|u| u.id == id)
     }
 
+    /// The settler a Bend rectangle is asked of right now (#367): the selected unit, while the
+    /// Bend tool is out and that unit lives and isn't a beast. The sim refuses one who can't
+    /// cast the ability, with the reason.
+    pub fn bend_caster(&self, session: &Session) -> Option<UnitId> {
+        if self.tool != Tool::Bend {
+            return None;
+        }
+        self.selected_unit(session).filter(|u| !u.is_beast()).map(|u| u.id)
+    }
+
     /// Selects `id` (or deselects). The inspector shows the unit; the view only shifts if the
     /// cursor is out of it.
     pub fn select(&mut self, id: Option<UnitId>) {

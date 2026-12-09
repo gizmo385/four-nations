@@ -1275,9 +1275,15 @@ impl Host {
     /// `UiState`.
     fn plan_step(&self, step: &ActionStep) -> Result<Vec<KeyEvent>, String> {
         match step {
-            ActionStep::Designate { tool, from, to, standing, ability } => {
-                self.plan_designate(*tool, from.pos(), to.pos(), *standing, ability.as_deref())
-            }
+            ActionStep::Designate { tool, from, to, standing, ability, caster } => self
+                .plan_designate(
+                    *tool,
+                    from.pos(),
+                    to.pos(),
+                    *standing,
+                    ability.as_deref(),
+                    caster.as_deref(),
+                ),
             ActionStep::Build { building, from, to } => {
                 self.plan_build(building, from.pos(), to.pos())
             }
@@ -1410,6 +1416,7 @@ impl Host {
         to: Pos,
         standing: bool,
         ability: Option<&str>,
+        caster: Option<&str>,
     ) -> Result<Vec<KeyEvent>, String> {
         if !self.in_bounds(from) || !self.in_bounds(to) {
             return Err(format!(
@@ -1423,8 +1430,31 @@ impl Host {
         if ability.is_some() && tool != DesignateTool::Bend {
             return Err("ability is only for the bend tool".into());
         }
+        if caster.is_some() && tool != DesignateTool::Bend {
+            return Err("caster is only for the bend tool".into());
+        }
         let mut keys = self.close_overlay_keys();
+        let mut cursor = self.app().ui.cursor;
         if tool == DesignateTool::Bend {
+            // A bend drawn with a settler selected is asked of them (#367): select the caster
+            // first (which puts the cursor on them), or let go of anyone left selected so the
+            // bend stays open to all.
+            match caster {
+                Some(name) => {
+                    keys = self.plan_select_named(name)?;
+                    let view = nation_view(&self.app().session);
+                    if let Some(u) =
+                        view.groups.iter().flat_map(|(_, us)| us).find(|u| u.name == name)
+                    {
+                        cursor = u.tile;
+                    }
+                }
+                None if self.app().ui.selected.is_some() => {
+                    keys.extend(self.close_tool_keys());
+                    keys.push(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+                }
+                None => {}
+            }
             keys.extend(self.bend_ability_keys(ability)?);
         } else {
             let letter = tool
@@ -1439,7 +1469,7 @@ impl Host {
         if standing {
             keys.push(char_key('o'));
         }
-        keys.extend(walk_keys(self.app().ui.cursor, from));
+        keys.extend(walk_keys(cursor, from));
         keys.push(enter_key());
         keys.extend(walk_keys(from, to));
         keys.push(enter_key());
@@ -1905,6 +1935,11 @@ pub enum ActionStep {
         standing: bool,
         #[serde(default)]
         ability: Option<String>,
+        /// `caster` (bend only, #367): the settler the bend is asked of, by name as `screen
+        /// {"nation"}`'s roster shows it. Lowered to selecting them first, so only they claim
+        /// it. Without one, a settler left selected is let go first, so the bend stays open.
+        #[serde(default)]
+        caster: Option<String>,
     },
     /// `{building, from, to}`: the Build modal's own name for the building (as `look`'s legend
     /// and `screen {"nation"}` would show it), and the rectangle to place it over.
@@ -3728,6 +3763,7 @@ mod tests {
             to: Coord { x: at.x, y: at.y },
             standing: false,
             ability: None,
+            caster: None,
         }];
         let result = h.act(&steps, None);
         assert!(result.error.is_none(), "{result:?}");
@@ -4452,6 +4488,7 @@ mod tests {
             to: Coord { x: to.x, y: to.y },
             standing: false,
             ability: None,
+            caster: None,
         }];
         let result = h.act(&steps, Some("wood for a bed".into()));
         assert!(result.error.is_none(), "{result:?}");
@@ -4477,6 +4514,7 @@ mod tests {
             to: Coord { x: to.x, y: to.y },
             standing: false,
             ability: None,
+            caster: None,
         }];
         let result = h.act(&steps, Some("make room for a bed".into()));
         assert!(result.error.is_none(), "{result:?}");
@@ -4503,6 +4541,7 @@ mod tests {
             to: Coord { x: to.x, y: to.y },
             standing: false,
             ability: None,
+            caster: None,
         };
         let world = &h.app().session.world;
         assert!(fn_ui::tools::tiles_between(from, to).all(|p| world.building_record(p).is_none()));
@@ -4551,6 +4590,7 @@ mod tests {
                 to: Coord { x: water.x, y: water.y },
                 standing: false,
                 ability: None,
+                caster: None,
             },
             ActionStep::Designate {
                 tool: DesignateTool::Harvest,
@@ -4558,6 +4598,7 @@ mod tests {
                 to: Coord { x: land_to.x, y: land_to.y },
                 standing: false,
                 ability: None,
+                caster: None,
             },
         ];
         let result = h.act(&steps, None);
@@ -4596,6 +4637,7 @@ mod tests {
                 to: Coord { x: water.x, y: water.y },
                 standing: false,
                 ability: None,
+                caster: None,
             },
             ActionStep::Cursor { x: water.x, y: water.y },
         ];
@@ -4626,6 +4668,7 @@ mod tests {
             to: Coord { x: water.x, y: water.y },
             standing: false,
             ability: None,
+            caster: None,
         }];
         let first = h.act(&designate, None);
         assert!(first.error.is_none(), "{first:?}");
@@ -4669,6 +4712,7 @@ mod tests {
             to: Coord { x: to.x, y: to.y },
             standing: true,
             ability: None,
+            caster: None,
         }];
         let result = h.act(&steps, None);
         assert!(result.error.is_none(), "{result:?}");
@@ -4687,6 +4731,7 @@ mod tests {
             to: Coord { x: cursor.x, y: cursor.y },
             standing: true,
             ability: None,
+            caster: None,
         }];
         let result = h.act(&steps, None);
         let err = result.error.unwrap();
@@ -4714,6 +4759,7 @@ mod tests {
             to: Coord { x: 0, y: 0 },
             standing: false,
             ability: None,
+            caster: None,
         }];
         let result = h.act(&steps, None);
         let err = result.error.unwrap();
@@ -4751,6 +4797,7 @@ mod tests {
             to: Coord { x: pos.x, y: pos.y },
             standing: false,
             ability: None,
+            caster: None,
         }];
         let result = h.act(&steps, None);
         assert!(result.error.is_none(), "{result:?}");
@@ -4773,6 +4820,7 @@ mod tests {
                 to: Coord { x: pos.x, y: pos.y },
                 standing: false,
                 ability: None,
+                caster: None,
             }]
         };
         let first = h.act(&step(pos), None);
@@ -4815,6 +4863,67 @@ mod tests {
     /// `designate {tool: bend}` call picked, and no arrow at all when it's already the active
     /// one. A Fire settlement with an Earth newcomer (`Unit::nation`, #248's own trick) can use
     /// two abilities with no research at all, so this doesn't need to wait on one.
+    /// `caster` (#367) selects the settler first, so the bend is asked of them; without one, a
+    /// settler left selected is let go first and the bend stays open.
+    #[test]
+    fn act_designate_bend_with_a_caster_asks_it_of_them() {
+        let mut h = host(Nation::Fire);
+        let pos = h.app().ui.cursor;
+        let (id, name) = {
+            let u = &h.app().session.world.units[1];
+            (u.id, u.name.clone())
+        };
+        let step = |caster: Option<&str>, at: Pos| {
+            vec![ActionStep::Designate {
+                tool: DesignateTool::Bend,
+                from: Coord { x: at.x, y: at.y },
+                to: Coord { x: at.x, y: at.y },
+                standing: false,
+                ability: None,
+                caster: caster.map(str::to_owned),
+            }]
+        };
+        let asked = h.act(&step(Some(&name), pos), None);
+        assert!(asked.error.is_none(), "{asked:?}");
+        assert_eq!(h.app().session.world.bend_caster_at(pos), Some(id));
+        assert_eq!(h.app().ui.selected, Some(id), "the caster is selected");
+        let line =
+            fn_ui::inspect::bending_status_line(&h.app().session.world, &h.app().session.defs, pos);
+        assert_eq!(line.as_deref(), Some(format!("Hearthflame for {name}").as_str()));
+
+        // With the caster still selected, a bend with none given is open to anyone.
+        let next = {
+            let map = &h.app().session.world.map;
+            (1..8)
+                .flat_map(|d| [Pos::new(pos.x + d, pos.y), Pos::new(pos.x - d, pos.y)])
+                .find(|&q| {
+                    map.get(q).is_some_and(|t| {
+                        matches!(t.terrain, Terrain::Land | Terrain::Coast)
+                            && t.resource.is_none()
+                            && t.building.is_none()
+                    })
+                })
+                .expect("open ground near the start")
+        };
+        let open = h.act(&step(None, next), None);
+        assert!(open.error.is_none(), "{open:?}");
+        assert!(h.app().session.world.bend_designations().any(|(_, p)| p == next));
+        assert_eq!(h.app().session.world.bend_caster_at(next), None);
+        assert_eq!(h.app().ui.selected, None);
+
+        // A caster only goes with the bend tool, and must be a settler here.
+        let harvest = vec![ActionStep::Designate {
+            tool: DesignateTool::Harvest,
+            from: Coord { x: pos.x, y: pos.y },
+            to: Coord { x: pos.x, y: pos.y },
+            standing: false,
+            ability: None,
+            caster: Some(name.clone()),
+        }];
+        assert!(h.act(&harvest, None).error.is_some());
+        assert!(h.act(&step(Some("Nobody At All"), next), None).error.is_some());
+    }
+
     #[test]
     fn act_designate_bend_ability_opens_the_list_and_walks_to_the_named_row() {
         let mut h = host(Nation::Fire);
@@ -4839,6 +4948,7 @@ mod tests {
                 to: Coord { x: pos.x, y: pos.y },
                 standing: false,
                 ability: ability.map(str::to_owned),
+                caster: None,
             }]
         };
 
@@ -4879,6 +4989,7 @@ mod tests {
             to: Coord { x: cursor.x, y: cursor.y },
             standing: false,
             ability: Some("Not A Real Ability".into()),
+            caster: None,
         }];
         let result = h.act(&steps, None);
         let err = result.error.unwrap();
@@ -4893,6 +5004,7 @@ mod tests {
             to: Coord { x: cursor.x, y: cursor.y },
             standing: false,
             ability: Some("Inner Fire".into()),
+            caster: None,
         }];
         let result = h.act(&steps, None);
         let err = result.error.unwrap();
@@ -4911,6 +5023,7 @@ mod tests {
             to: Coord { x: cursor.x, y: cursor.y },
             standing: false,
             ability: Some("Hearthflame".into()),
+            caster: None,
         }];
         let result = h.act(&steps, None);
         let err = result.error.unwrap();

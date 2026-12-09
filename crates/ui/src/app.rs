@@ -1697,6 +1697,7 @@ impl App {
                 // The shared logic also takes the Shift state (a repeating harvest): `O`
                 // (`Action::ToggleRepeat`) stands in for it here, since a terminal can't
                 // reliably report Shift+Enter (#277).
+                let caster = self.ui.bend_caster(&self.session);
                 let report = apply_order(
                     &mut self.session,
                     Order {
@@ -1705,6 +1706,7 @@ impl App {
                         to: self.ui.cursor,
                         repeating: self.ui.repeating,
                         choice: self.ui.choice,
+                        caster,
                     },
                 );
                 self.ui.notice = report.notice.clone();

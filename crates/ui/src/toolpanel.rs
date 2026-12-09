@@ -80,6 +80,8 @@ pub struct ToolState<'a> {
     pub repeating: bool,
     /// The Build tool's building.
     pub choice: Option<BuildingId>,
+    /// The settler a Bend is asked of (#367, `Order::caster`).
+    pub caster: Option<fn_sim::world::UnitId>,
     /// What the rectangle just applied marked, while it is still the news
     /// (`Report::summary`); `None` once the cursor has moved on or a new corner is set.
     pub marked: Option<&'a str>,
@@ -189,6 +191,7 @@ fn preview(session: &Session, st: &ToolState, anchor: Pos) -> Block {
             to: st.cursor,
             repeating: st.repeating,
             choice: st.choice,
+            caster: st.caster,
         },
     );
     let mut lines = vec![Line::Text(size_text(anchor, st.cursor), Emphasis::Plain)];
@@ -306,7 +309,14 @@ mod tests {
     }
 
     fn order(tool: Tool, choice: Option<BuildingId>) -> Order {
-        Order { tool, from: Pos::new(0, 0), to: Pos::new(63, 63), repeating: false, choice }
+        Order {
+            tool,
+            from: Pos::new(0, 0),
+            to: Pos::new(63, 63),
+            repeating: false,
+            choice,
+            caster: None,
+        }
     }
 
     /// What the preview promised, then what applying did: the same counts, cost and reasons.
@@ -387,6 +397,7 @@ mod tests {
             cursor: Pos::new(63, 63),
             repeating: false,
             choice: None,
+            caster: None,
             marked: None,
             list: None,
         };
@@ -449,6 +460,7 @@ mod tests {
             cursor: Pos::new(41, 41),
             repeating: false,
             choice: None,
+            caster: None,
             marked: None,
             list: None,
         };
@@ -568,6 +580,7 @@ mod tests {
             cursor: Pos::new(6, 3),
             repeating: true,
             choice: None,
+            caster: None,
             marked: Some("Marked 1 tree."),
             list: None,
         };
@@ -624,6 +637,7 @@ mod tests {
             cursor: Pos::new(0, 0),
             repeating: false,
             choice: None,
+            caster: None,
             marked: None,
             list: Some(2),
         };

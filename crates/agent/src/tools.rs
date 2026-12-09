@@ -157,7 +157,12 @@ pub fn list() -> Vec<Value> {
                              never a name from memory); it's lowered to the bend key (which \
                              opens the abilities list on the ability active now), as many \
                              arrow presses as reach its row, and Enter; with none given, the \
-                             bend key and Enter re-arm the ability active now. A step that can't be \
+                             bend key and Enter re-arm the ability active now. `caster` (bend \
+                             only) asks the bend of one settler, by name from screen nation's \
+                             roster: only they claim it, once their chi covers it, and their \
+                             needs still come first; it is lowered to selecting them first. \
+                             Without one, a settler left selected is let go first, so the bend \
+                             stays open to anyone. A step that can't be \
                              planned (an unknown tech, a building the Build modal doesn't \
                              offer, a tile off the map, standing on the wrong \
                              tool, an ability that's unknown, locked or not for the bend tool, \
@@ -195,6 +200,7 @@ pub fn list() -> Vec<Value> {
                                 "to": coord,
                                 "standing": {"type": "boolean"},
                                 "ability": {"type": "string"},
+                                "caster": {"type": "string"},
                                 "x": {"type": "integer"},
                                 "y": {"type": "integer"},
                                 "name": {"type": "string"},

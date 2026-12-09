@@ -15,7 +15,7 @@
 
 use fn_sim::bending::AbilityId;
 use fn_sim::building::BuildingId;
-use fn_sim::world::{Command, CommandError, DesignateError};
+use fn_sim::world::{Command, CommandError, DesignateError, UnitId};
 use fn_sim::{Defs, Nation, Pos};
 
 use crate::build;
@@ -64,6 +64,9 @@ pub struct Pick {
     pub repeating: bool,
     /// The building to place; `Build` issues nothing without one.
     pub building: Option<BuildingId>,
+    /// The settler a Bend is asked of (#367): the one selected when the rectangle is drawn.
+    /// `None` leaves the bend open to whoever can take it.
+    pub caster: Option<UnitId>,
 }
 
 /// What the Remove tool can take away on a tile.
@@ -294,7 +297,10 @@ impl Tool {
             Self::Remove => None,
             Self::Clear => Some(Command::DesignateClear { pos }),
             Self::Stockpile => Some(Command::DesignateStockpile { pos }),
-            Self::Bend => Some(Command::Bend { ability: pick.ability?, pos }),
+            Self::Bend => Some(match pick.caster {
+                Some(caster) => Command::BendFor { ability: pick.ability?, pos, caster },
+                None => Command::Bend { ability: pick.ability?, pos },
+            }),
             Self::Build => Some(Command::DesignateBuild { pos, building: pick.building? }),
             Self::Sow => Some(Command::Sow { pos }),
             // The gate's anchor depends on its footprint, which `command` has no data for:
@@ -575,6 +581,9 @@ pub struct Order {
     pub repeating: bool,
     /// The Build tool's building.
     pub choice: Option<BuildingId>,
+    /// The settler a Bend rectangle is asked of (#367, `Pick::caster`); ignored by every other
+    /// tool.
+    pub caster: Option<UnitId>,
 }
 
 /// What a rectangle did, or, from [`preview_order`], would do. Both come out of the one loop
@@ -674,7 +683,7 @@ pub fn apply_rect(
     repeating: bool,
     choice: Option<BuildingId>,
 ) -> String {
-    apply_order(session, Order { tool, from, to, repeating, choice }).notice
+    apply_order(session, Order { tool, from, to, repeating, choice, caster: None }).notice
 }
 
 /// [`apply_rect`], with the counts of what it marked: the Tool section's "Marked 7 trees."
@@ -693,7 +702,7 @@ pub fn preview_order(session: &Session, order: Order) -> Report {
 /// The loop behind [`apply_order`] and [`preview_order`]. `reach` asks whether each Harvest or
 /// Stockpile mark can be reached.
 fn run_order(session: &mut Session, order: Order, reach: bool) -> Report {
-    let Order { tool, from, to, repeating, choice } = order;
+    let Order { tool, from, to, repeating, choice, caster } = order;
     if tool == Tool::Select {
         return Report::default();
     }
@@ -704,7 +713,7 @@ fn run_order(session: &mut Session, order: Order, reach: bool) -> Report {
     }
     let rows = build::picker_rows(session);
     let building = build::valid_choice(&rows, choice);
-    let pick = Pick { ability: bend_ability(session), repeating, building };
+    let pick = Pick { ability: bend_ability(session), repeating, building, caster };
     let what = match (tool, building) {
         (Tool::Build, Some(id)) => {
             let name = rows.iter().find(|r| r.id == id).map_or("", |r| r.name.as_str());
@@ -1676,7 +1685,8 @@ mod tests {
         assert_eq!(zones, 1);
 
         let (from, to) = (Pos::new(0, 0), Pos::new(63, 63));
-        let order = Order { tool: Tool::Remove, from, to, repeating: false, choice: None };
+        let order =
+            Order { tool: Tool::Remove, from, to, repeating: false, choice: None, caster: None };
         let promised = preview_order(&s, order).removal;
         let notice = apply_rect(&mut s, Tool::Remove, from, to, false, None);
         // Each kind went, the landmark did not.

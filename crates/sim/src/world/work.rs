@@ -574,6 +574,7 @@ impl World {
             progress: 0.0,
             joint: false,
             partner: None,
+            reserved_for: None,
         });
         self.wake_idle();
         id

@@ -189,7 +189,11 @@ fn settler_parts(session: &Session, unit: &Unit) -> Inspected {
     }
     doing.push(Part::Text(view.task.clone(), task_tone(unit.is_avatar(), unit.task())));
     doing.push(Part::Line(format!("Carrying {}", view.carrying), Tone::Text));
-    let rank = vec![Part::Text(view.mastery_line.clone(), Tone::Text)];
+    let mut rank = vec![Part::Text(view.mastery_line.clone(), Tone::Text)];
+    // While selected, a bend designated with B is asked of this settler (#367).
+    if !unit.is_avatar() {
+        rank.push(Part::Text(format!("Press B to ask {} to bend", view.name), Tone::Dim));
+    }
     let tail = format!("({}, {})", view.tile.x, view.tile.y);
     let standing = match &view.inside {
         Some(building) => format!("In the {building}"),
