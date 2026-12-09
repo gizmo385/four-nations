@@ -22,6 +22,7 @@ pub mod nation;
 pub mod needs;
 pub mod noise;
 pub mod path;
+pub mod payable;
 pub mod regions;
 pub mod research;
 pub mod rng;
