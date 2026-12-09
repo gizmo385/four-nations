@@ -477,13 +477,15 @@ buildings = ["fishing_dock"]
 id = "spirit_oasis"
 core = true
 name = "Spirit Oasis"
-description = "Waterbenders work faster."
+description = "Tui and La move the tides. Waterbenders work faster, and tide mills reach further."
 nation = "water"
 cost = 500
 prereqs = ["healing", "tide_mills"]
-# Modifier-only for now: the oasis needs chi and mood regeneration (issue #127).
+# Modifier-only for now: the oasis building and its chi are #202. `power_generation` (#450,
+# docs/design/power.md, "The track, per nation") makes Water's power a track: the Tide Mill's
+# reach grows from 5 to 6 (radius 4 x 1.25 x 1.25, rounded).
 [tech.unlocks]
-modifiers = { water_work = 1.25 }
+modifiers = { water_work = 1.25, power_generation = 1.25 }
 
 # ---------------------------------------------------------------------------------------------
 # Air Nomads: lightness and spirit
