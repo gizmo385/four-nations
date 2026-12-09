@@ -619,6 +619,10 @@ pub struct HealingDef {
     /// Nation modifier (`Modifiers::get`) that scales `regen_per_minute`, if any (Water's
     /// `water_work`).
     pub modifier: Option<String>,
+    /// How many times faster sickness (#389) runs out while resting inside (#391, docs/design/
+    /// harm.md, "Healing: a job for each feature"). Above 1.0. A sick unit seeks the building at
+    /// any health and stays until its sickness has ended as well as health reaching `stop_at`.
+    pub sickness_rate: f32,
     /// Vials of spirit water a finished one drops each spring (`World::tick_vials`, #739): 0
     /// unless the `vials_per_year` upgrade is known, which replaces it.
     pub vials_per_year: u32,
@@ -1055,6 +1059,7 @@ struct RawHealing {
     regen_per_minute: f32,
     stop_at: f32,
     modifier: Option<String>,
+    sickness_rate: f32,
     #[serde(default)]
     vials_per_year: u32,
     #[serde(default)]
@@ -2307,6 +2312,9 @@ fn resolve_healing(
     {
         return err(&format!("healing has an unknown modifier {m:?}"));
     }
+    if !(h.sickness_rate.is_finite() && h.sickness_rate > 1.0) {
+        return err("healing sickness_rate must be above 1");
+    }
     let vial_item = match &h.vial_item {
         None => None,
         Some(id) => match items.iter().position(|i| i.id == *id) {
@@ -2332,6 +2340,7 @@ fn resolve_healing(
         regen_per_minute: h.regen_per_minute,
         stop_at: h.stop_at,
         modifier: h.modifier.clone(),
+        sickness_rate: h.sickness_rate,
         vials_per_year: h.vials_per_year,
         vial_item,
         vial_stock: h.vial_stock,
@@ -3101,7 +3110,8 @@ mod tests {
             format!(
                 "[[building]]\nid = \"hut\"\nname = \"Hut\"\nverb = \"Build\"\nwork = 1.0\n\
                  passable = false\ncapacity = 2\n[building.healing]\nseek_below = 60.0\n\
-                 regen_per_minute = 8.0\nstop_at = 90.0\nmodifier = \"water_work\"\n{extra}"
+                 regen_per_minute = 8.0\nstop_at = 90.0\nmodifier = \"water_work\"\n\
+                 sickness_rate = 4.0\n{extra}"
             )
         };
         resolve(&one("")).unwrap();
@@ -3114,6 +3124,7 @@ mod tests {
             bad("regen_per_minute = 8.0", "regen_per_minute = 1.0").contains("regen_per_minute")
         );
         assert!(bad("modifier = \"water_work\"", "modifier = \"nope\"").contains("modifier"));
+        assert!(bad("sickness_rate = 4.0", "sickness_rate = 1.0").contains("sickness_rate"));
         let no_capacity = one("").replacen("capacity = 2\n", "", 1);
         assert!(resolve(&no_capacity).unwrap_err().0.contains("healing needs a capacity"));
     }

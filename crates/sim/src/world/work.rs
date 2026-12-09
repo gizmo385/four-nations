@@ -1257,6 +1257,8 @@ impl World {
             return None;
         }
         let health = self.units[i].needs.health;
+        // A sick unit seeks one at any health (#391): its sickness runs out faster inside.
+        let sick = self.is_sick(&self.units[i]);
         // Every healing building's door, and the capacity and threshold of each (parallel to
         // `bed_route`'s `targets`, keyed the same way: a door shared by more than one building
         // keeps all of them, in `self.buildings()`'s anchor order).
@@ -1265,7 +1267,7 @@ impl World {
             let (foot, id) = (b.footprint(), b.id);
             let Some(h) = defs.building(id).healing.as_ref() else { continue };
             let capacity = defs.building(id).capacity;
-            if capacity == 0 || health >= h.seek_below {
+            if capacity == 0 || (health >= h.seek_below && !sick) {
                 continue;
             }
             targets.entry(foot.entrance()).or_default().push((foot.anchor, capacity, h.seek_below));
@@ -1359,6 +1361,16 @@ impl World {
         let rate = healing.regen_per_minute
             * healing.modifier.as_deref().and_then(|m| mods.get(m)).unwrap_or(1.0);
         Some((rate, healing.stop_at))
+    }
+
+    /// The `sickness_rate` of the healing building unit `u` is resting inside right now (#391),
+    /// or `None` unless it is `Unit::is_healing`.
+    pub(super) fn sickness_rate_for(&self, u: &Unit, defs: &Defs) -> Option<f32> {
+        if !u.is_healing() {
+            return None;
+        }
+        let anchor = u.healing?;
+        Some(self.building_at(anchor).map(|id| defs.building(id))?.healing.as_ref()?.sickness_rate)
     }
 
     /// The remedy unit `i` qualifies for right now (issue #390, docs/design/harm.md "Healing: a
@@ -1581,8 +1593,10 @@ impl World {
                     // ends this need) or a data change. Moot.
                     return self.finish_need(i);
                 };
+                // It stays until healed and, if sick, until the sickness has ended too (#391).
                 let u = &self.units[i];
-                if u.needs.health >= healing.stop_at || u.needs.any_low(&defs.needs) {
+                let healed = u.needs.health >= healing.stop_at && !self.is_sick(u);
+                if healed || u.needs.any_low(&defs.needs) {
                     return self.finish_need(i);
                 }
                 if self.units[i].route.as_ref().is_some_and(|r| !r.is_empty()) {

@@ -491,3 +491,117 @@ fn no_herb_taking_with_harm_zero() {
     );
     assert_eq!(w.stored.get(&herbs_at).map(|s| s.count), Some(1), "the herb is never fetched");
 }
+
+// The Healing Hut treats sickness (#391, docs/design/harm.md, "Healing: a job for each
+// feature"): a sick unit seeks it at any health, its sickness runs out `sickness_rate` times
+// faster inside, and the hut's rate replaces natural regen even while cold or sick.
+
+/// A Healing Hut at (4, 2) on an 8x6 temperate field, a unit at the corner with full needs, and
+/// harm on under Normal.
+fn hut_world(defs: &Defs) -> World {
+    let mut w = world(defs, field(8, 6, 128), &[at(0, 0)]);
+    w.difficulty = Some("normal".into());
+    w.units[0].needs = Needs::full(&defs.needs);
+    let hut = defs.building_id("healing_hut").unwrap();
+    let size = defs.building(hut).footprint;
+    w.put_building(crate::geom::Footprint::new(at(4, 2), size.0, size.1), hut, defs);
+    w
+}
+
+/// Ticks `w`, keeping unit 0's hunger, thirst and energy full so no need ever pre-empts it.
+fn tick_fed(w: &mut World, defs: &Defs) {
+    let max = defs.needs.max();
+    w.units[0].needs.hunger = max;
+    w.units[0].needs.thirst = max;
+    w.units[0].needs.energy = max;
+    w.tick(defs);
+}
+
+/// Runs until unit 0 is resting inside the hut, panicking after `limit` ticks.
+fn walk_in(w: &mut World, defs: &Defs, limit: u64) {
+    for _ in 0..limit {
+        if w.units[0].is_healing() {
+            return;
+        }
+        tick_fed(w, defs);
+    }
+    panic!("unit never went into the hut");
+}
+
+#[test]
+fn a_sick_unit_at_full_health_still_goes_into_the_healing_hut() {
+    let defs = Defs::bundled();
+    let mut w = hut_world(&defs);
+    w.units[0].sick_until = Some(w.tick + 100_000);
+    walk_in(&mut w, &defs, 2_000);
+    // It stays while still sick, though its health is above the hut's stop_at.
+    for _ in 0..200 {
+        tick_fed(&mut w, &defs);
+    }
+    assert!(w.units[0].is_healing(), "left the hut while still sick");
+}
+
+#[test]
+fn a_healthy_unit_that_is_not_sick_does_not_go_in() {
+    let defs = Defs::bundled();
+    let mut w = hut_world(&defs);
+    for _ in 0..600 {
+        tick_fed(&mut w, &defs);
+    }
+    assert!(w.units[0].healing.is_none());
+}
+
+#[test]
+fn a_sick_unit_recovers_four_times_faster_in_the_healing_hut() {
+    let defs = Defs::bundled();
+    let hut = defs.building(defs.building_id("healing_hut").unwrap());
+    let rate = hut.healing.as_ref().unwrap().sickness_rate;
+    assert_eq!(rate, 4.0);
+    let mut w = hut_world(&defs);
+    w.units[0].sick_until = Some(w.tick + 100_000);
+    walk_in(&mut w, &defs, 2_000);
+    // Inside now: restart the clock and count how long the sickness takes to run out.
+    let left = 4_000;
+    w.units[0].sick_until = Some(w.tick + left);
+    let mut ticks = 0;
+    while w.units[0].sick_until.is_some() {
+        tick_fed(&mut w, &defs);
+        ticks += 1;
+        assert!(ticks <= left, "never ran out");
+    }
+    let want = (left as f32 / rate).round() as u64;
+    assert!(ticks.abs_diff(want) <= 2, "ran out in {ticks} ticks, want about {want}");
+    // Recovered and healed: it leaves once health is back to stop_at too.
+    let stop_at = hut.healing.as_ref().unwrap().stop_at;
+    for _ in 0..20_000 {
+        if w.units[0].healing.is_none() {
+            break;
+        }
+        tick_fed(&mut w, &defs);
+    }
+    assert!(w.units[0].healing.is_none(), "stayed after recovering");
+    assert!(w.units[0].needs.health >= stop_at);
+}
+
+#[test]
+fn a_hurt_unit_in_the_healing_hut_on_a_cold_tile_in_winter_still_heals() {
+    let defs = Defs::bundled();
+    let mut w = hut_world(&defs);
+    w.units[0].needs.health = 30.0;
+    walk_in(&mut w, &defs, 2_000);
+    // Now polar winter everywhere: natural regen pauses in the cold, but not inside the hut.
+    for p in w.map.positions().collect::<Vec<_>>() {
+        w.map[p].temperature = 0;
+    }
+    let winter = 3 * season_ticks(&defs);
+    w.tick = winter;
+    let pos = w.units[0].pos;
+    assert!(w.climate_at(pos, &defs).is_some_and(|c| c.cold), "the hut's tile is cold");
+    let before = w.units[0].needs.health;
+    for _ in 0..600 {
+        tick_fed(&mut w, &defs);
+        w.tick = winter;
+    }
+    assert!(w.units[0].is_healing());
+    assert!(w.units[0].needs.health > before + 1.0, "{before} -> {}", w.units[0].needs.health);
+}

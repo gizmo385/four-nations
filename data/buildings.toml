@@ -137,6 +137,9 @@
 #             reaches `stop_at` or a need pre-empts it. `regen_per_minute` must beat
 #             data/needs.toml's passive `health.regen_per_minute`, or it would do nothing; needs
 #             a `capacity`, the door it heals through, the same way a study hall's seats work.
+#             `sickness_rate` (above 1): a sick unit seeks one at any health, its sickness runs
+#             out that many times faster inside, and it stays until that has ended too (#391).
+#             Inside, the building's rate replaces natural regen even while cold or sick.
 # - power:    a power source (issue #428, docs/design/late-tree.md): work in a `uses_power`
 #             building within reach runs `boost` times as fast (above 1.0, at most 4.0). `radius`
 #             is for a `power_generation` modifier of 1.0 (data/nations.toml), scaled the same
@@ -785,6 +788,9 @@ seek_below = 60.0
 regen_per_minute = 8.0
 stop_at = 90.0
 modifier = "water_work"
+# Sickness (#389) runs out 4x faster inside (#391, docs/design/harm.md): a sick settler walks in
+# at any health and stays until both its sickness has ended and health is back to `stop_at`.
+sickness_rate = 4.0
 # Spirit water (#739): `spirit_water` fills `vials_per_year` each spring, beside the first hut,
 # while fewer than `vial_stock` are held. A vial saves a settler who would have died, setting
 # health and the need that was killing them to `revive_to`.

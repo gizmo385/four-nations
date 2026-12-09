@@ -1387,7 +1387,8 @@ impl World {
             let aura = self.aura_at(u.pos, defs);
             // A healing building's own rate wins inside it; elsewhere an aura speeds passive
             // regen (#723).
-            let healing = self.healing_bonus_for(&u, defs).or_else(|| {
+            let in_healing = self.healing_bonus_for(&u, defs);
+            let healing = in_healing.or_else(|| {
                 (aura.heal > 1.0).then_some((
                     defs.needs.health.regen_per_minute * aura.heal,
                     defs.needs.health.max,
@@ -1411,7 +1412,9 @@ impl World {
                 // No natural regen while cold, awake or asleep (`docs/design/harm.md`, "Rules
                 // every source shares", issue #387), nor while sick (issue #389);
                 // `apply_exposure`/`apply_sickness` below are the other half of what each does.
-                !cold && !sick,
+                // Inside a healing building its own rate replaces natural regen, so neither
+                // pause applies there (#391).
+                in_healing.is_some() || (!cold && !sick),
             );
             let exposed = self.apply_exposure(&mut u, cold, defs);
             self.apply_sickness(&mut u, defs);
