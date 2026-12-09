@@ -649,6 +649,7 @@ impl World {
             .clone()
             .with_tracks(defs.track_steps())
             .with_track_diagonals(defs.track_diagonals());
+        self.fly_rules = defs.fly_rules();
         self.refresh_biome_speeds(defs);
     }
 

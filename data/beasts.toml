@@ -16,6 +16,10 @@
 #              the beast rests at home, `Hungry`, and works nothing; it never dies or leaves
 #              (#689). A home with no `[building.fuel]` never feeds its beast.
 #
+# - [beast.flight] {over}: optional; it flies (#254). Every terrain `over` names costs it what
+#              open ground does, and trees and rocks never block it. Solid buildings still do.
+#              Without it, the beast walks where settlers walk.
+#
 # Exactly one of these sections says what it does:
 #
 # - [beast.haul] {carry, min_trip}:  takes Haul and Refuel jobs whose trip, pickup to drop, is at
@@ -26,7 +30,9 @@
 #              ability nearest its home, with no chi and no mastery credit.
 
 # Air's capstone (#205): one per Bison Stable, carries base_carry x 4 at the nation's own speed,
-# and needs no food, as the owner scoped it for v1.
+# and needs no food, as the owner scoped it for v1. It flies (#254, docs/design/sky-bison.md):
+# over mountains, sea, lakes and rivers as easily as over open ground, and over trees and rocks,
+# so a long haul goes straight across what settlers walk around.
 [[beast]]
 id = "sky_bison"
 name = "Sky Bison"
@@ -35,6 +41,8 @@ home = "bison_stable"
 [beast.haul]
 carry = 20
 min_trip = 10
+[beast.flight]
+over = ["mountain", "water", "lake", "river", "canal", "flooded"]
 
 # Herding's three beasts (#696, docs/design/horizons-phase-2.md, "`herding`"): one Stable, and the
 # settlement's nation picks the row. Each is faster or stronger than a settler on a long haul and

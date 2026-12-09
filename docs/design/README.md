@@ -19,6 +19,7 @@ Keep this list in step when you add a doc or change a status.
 - [buildings.md](buildings.md), [nation-buildings.md](nation-buildings.md), [materials.md](materials.md), [clearing.md](clearing.md): buildings, materials, clearing ground
 - [tool-pickers.md](tool-pickers.md): tools that need a choice open a list; one Remove tool
 - [horizons-phase-2.md](horizons-phase-2.md): research horizons phase 2, routes, outposts, beasts and canals
+- [sky-bison.md](sky-bison.md): sky bison v2, flight (built) and carrying settlers (proposed)
 - [horizons-phase-4.md](horizons-phase-4.md): research horizons phase 4, schools (one fork per nation, item costs, the 1,000 tier)
 - [pacing.md](pacing.md), [late-tree.md](late-tree.md), [endgame.md](endgame.md), [difficulty.md](difficulty.md), [harm.md](harm.md), [floods.md](floods.md), [water.md](water.md): pacing, progression and pressure
 - [embark.md](embark.md), [cartography.md](cartography.md): starting a settlement, charting scrolls

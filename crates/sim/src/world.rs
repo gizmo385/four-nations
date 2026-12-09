@@ -531,6 +531,10 @@ pub struct World {
     /// when the world is made, so a save from before rail existed has the plain `rules` here.
     #[serde(default)]
     cart_rules: MoveRules,
+    /// How each flying beast moves (`[beast.flight]`, #254), by its row. Not saved: built from
+    /// the defs when the world is made and again on load (`World::reindex_buildings`).
+    #[serde(skip)]
+    fly_rules: BTreeMap<crate::beast::BeastId, MoveRules>,
     /// Which tiles can reach which under `rules`, or `None` when the map has changed since it
     /// was computed. Recomputed on demand; see `regions.rs`.
     #[serde(skip)]
@@ -787,6 +791,7 @@ impl World {
             sites: BTreeMap::new(),
             rules: MoveRules::default(),
             cart_rules: defs.cart_rules(MoveRules::default()),
+            fly_rules: defs.fly_rules(),
             regions: None,
             map_rev: 0,
             claim_memo: BTreeMap::new(),
