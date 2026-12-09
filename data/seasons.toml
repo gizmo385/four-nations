@@ -171,3 +171,33 @@ at_minutes = 5.0
 minutes = 5.0
 refill = 1.0
 chi_regen = 2.0
+
+# Floods (docs/design/floods.md, #199), read only while the difficulty preset has `seasons` on.
+# Owner decision (2026-10-25): non-destructive, rare and seeded-random, with no advance warning.
+# Low land beside a river or lake goes under water for a few minutes: nobody can walk it and
+# crops on it stop growing, but nothing is lost, and it all comes back when the water recedes.
+#
+# [flood]:
+# - season:      the [[season]] id floods come in.
+# - chance:      0 to 1: the chance a given year floods (one flood a year at most).
+# - first_year:  the first year that can flood; 2 gives a new settlement its first year.
+# - minutes:     how long the water stays, above 0 and below the season's length.
+# - range:       1 to 64: how far from the middle of the settlement's people (Chebyshev) the
+#                river or lake tile the flood starts from may be.
+# - radius:      0 to 32: every river and lake tile this close to that start rises.
+# - spread:      1 to 16: how many steps (4-way) the water spreads over land from them.
+# - rise:        land floods only up to this many elevation units (0-255 over the map) above
+#                the water it spreads from.
+# - barriers:    finished buildings that hold the water back as solid buildings do: it neither
+#                enters nor passes their tiles (#136's flood barrier goes here).
+
+[flood]
+season = "spring"
+chance = 0.35
+first_year = 2
+minutes = 3.0
+range = 24
+radius = 8
+spread = 3
+rise = 3
+barriers = []

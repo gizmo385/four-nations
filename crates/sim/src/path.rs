@@ -32,9 +32,9 @@ pub(crate) const STRAIGHT: u32 = 10;
 /// Cost of one diagonal step onto a tile of cost 1 (10 * sqrt(2), rounded).
 pub(crate) const DIAGONAL: u32 = 14;
 
-/// The terrains `MoveRules::terrain_cost` holds: every one but `Tunnel`, `Canal` and `Ice`, whose
-/// costs are fields of their own so saves from before tunnels (#132), canals (#695) and ice
-/// (#366), with seven entries here, still load.
+/// The terrains `MoveRules::terrain_cost` holds: every one but `Tunnel`, `Canal`, `Ice` and
+/// `Flooded`, whose costs are fields of their own so saves from before tunnels (#132), canals
+/// (#695), ice (#366) and floods (#199), with seven entries here, still load.
 const TERRAINS: usize = 7;
 
 /// `t`'s entry in `MoveRules::terrain_cost`, or `None` for a tunnel, a canal or ice.
@@ -47,7 +47,7 @@ fn terrain_index(t: Terrain) -> Option<usize> {
         Terrain::River => 4,
         Terrain::Lake => 5,
         Terrain::Ford => 6,
-        Terrain::Tunnel | Terrain::Canal | Terrain::Ice => return None,
+        Terrain::Tunnel | Terrain::Canal | Terrain::Ice | Terrain::Flooded => return None,
     })
 }
 
@@ -80,6 +80,10 @@ pub struct MoveRules {
     /// today. Left out of saves while it is 1, so they read as before ice.
     #[serde(default = "walk", skip_serializing_if = "is_walk")]
     ice_cost: Option<u32>,
+    /// What entering flooded land costs (#199): `None`, impassable, for every rules value
+    /// today. Left out of saves while it is `None`, so they read as before floods.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    flooded_cost: Option<u32>,
     /// Whether tiles holding a resource (trees, rocks, ...) block movement.
     pub resources_block: bool,
     /// What a straight step between two tiles of track `i + 1` (`TileBuilding::track`) costs, in
@@ -118,11 +122,13 @@ impl Default for MoveRules {
         let tunnel_cost = Terrain::Tunnel.is_walkable().then_some(1);
         let canal_cost = Terrain::Canal.is_walkable().then_some(1);
         let ice_cost = Terrain::Ice.is_walkable().then_some(1);
+        let flooded_cost = Terrain::Flooded.is_walkable().then_some(1);
         Self {
             terrain_cost,
             tunnel_cost,
             canal_cost,
             ice_cost,
+            flooded_cost,
             resources_block: true,
             track_steps: Vec::new(),
             track_diagonals: Vec::new(),
@@ -139,6 +145,7 @@ impl MoveRules {
             Some(i) => self.terrain_cost[i] = cost,
             None if terrain == Terrain::Canal => self.canal_cost = cost,
             None if terrain == Terrain::Ice => self.ice_cost = cost,
+            None if terrain == Terrain::Flooded => self.flooded_cost = cost,
             None => self.tunnel_cost = cost,
         }
         self
@@ -205,6 +212,7 @@ impl MoveRules {
             Some(i) => self.terrain_cost[i],
             None if terrain == Terrain::Canal => self.canal_cost,
             None if terrain == Terrain::Ice => self.ice_cost,
+            None if terrain == Terrain::Flooded => self.flooded_cost,
             None => self.tunnel_cost,
         }
     }

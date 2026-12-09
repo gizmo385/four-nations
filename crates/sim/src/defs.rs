@@ -50,6 +50,11 @@ pub enum Terrain {
     /// like a ford, but nothing to drink and not open ground (nothing is built or stockpiled on
     /// it). Mapgen never makes one.
     Ice,
+    /// Land under a spring flood (#199, docs/design/floods.md): impassable on foot, nothing
+    /// grows, and nothing is built on it, until the water recedes and the tile's own terrain
+    /// (kept in `World`'s flood record) comes back. Not water to any water rule. Mapgen never
+    /// makes one.
+    Flooded,
 }
 
 impl Terrain {

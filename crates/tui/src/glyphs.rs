@@ -302,11 +302,12 @@ pub fn terrain_key(terrain: Terrain) -> Option<&'static str> {
         Terrain::Ford => Some("ford"),
         Terrain::Tunnel => Some("tunnel"),
         Terrain::Ice => Some("ice"),
+        Terrain::Flooded => Some("flooded"),
     }
 }
 
 /// Every terrain kind that has a `[terrain.*]` entry.
-pub const TERRAINS: [Terrain; 9] = [
+pub const TERRAINS: [Terrain; 10] = [
     Terrain::Water,
     Terrain::Coast,
     Terrain::Mountain,
@@ -316,6 +317,7 @@ pub const TERRAINS: [Terrain; 9] = [
     Terrain::Ford,
     Terrain::Tunnel,
     Terrain::Ice,
+    Terrain::Flooded,
 ];
 
 impl Glyphs {
@@ -491,6 +493,7 @@ mod tests {
             Terrain::Mountain => '^',
             Terrain::Tunnel => '_',
             Terrain::Ice => '#',
+            Terrain::Flooded => '%',
             Terrain::Land => unreachable!("land draws as its biome"),
         };
         for t in TERRAINS {
