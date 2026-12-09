@@ -887,8 +887,8 @@ building = "hot_spring_mill"     # power.md's Earth source (#448)
 boost = 1.5                       # from 1.2: the other nations' first sources
 
 # Fire's "What is fire for?": flames that heal and need no fuel (#724), or a yard of machines
-# that runs with no hands (#725). Steam Engine's `fuel_free` line waits on #433 giving it a
-# `[building.fuel]`.
+# that runs with no hands (#725). The Steam Engine's `fuel_free` line came with its wood bunker
+# (#433).
 [[school]]
 id = "fire_purpose"
 nation = "fire"
@@ -897,7 +897,7 @@ question = "What is fire for?"
 [[tech]]
 id = "sun_warriors"
 name = "Sun Warriors"
-description = "Campfires heal and restore chi, and hothouses need no fuel."
+description = "Campfires heal and restore chi, and hothouses and steam engines need no fuel."
 nation = "fire"
 cost = 1000
 prereqs = ["lightning_generation"]
@@ -911,6 +911,9 @@ building = "campfire"
 aura = { heal = 2.0, chi_regen = 1.5 }     # over the campfire's own heat reach
 [[tech.unlocks.upgrades]]
 building = "hothouse"                      # #680
+fuel_free = true
+[[tech.unlocks.upgrades]]
+building = "steam_engine"                  # #433
 fuel_free = true
 
 [[tech]]

@@ -10,8 +10,8 @@
 //!   (`heat.rs`) all skip it.
 //! - **Burns only while in use.** Each tick, a fuelled bunker burns `micros_per_tick` if its
 //!   effect says it is in use (`World::fuel_in_use`, one arm per effect): a heat source while any
-//!   unit stands in its reach, a Hothouse while it warms a plot (`hothouse.rs`). Later effects
-//!   (the Steam Engine) add their own arm.
+//!   unit stands in its reach, a Hothouse while it warms a plot (`hothouse.rs`), a power source
+//!   (the Steam Engine, #433) while a `uses_power` building in its reach is being worked.
 //! - **Per flight instead.** A bunker with no `per_minute` never burns here: its building's own
 //!   effect takes fuel when it acts (the Balloon Dock's launches, `balloon.rs`).
 //! - **Refuelled from stores.** At or below half full, a `JobKind::Refuel` is opened. A unit
@@ -94,6 +94,11 @@ impl World {
         if def.hothouse.is_some() {
             // A Hothouse burns while it is warming a plot: winter, a crop in reach.
             return self.plots_warmed_by(b, defs).next().is_some();
+        }
+        if def.power.is_some() {
+            // A power source burns while it drives something (#433): a consumer in its own
+            // reach with someone inside at work.
+            return self.powering_work(b.anchor, defs);
         }
         // A beast eats for as long as it lives in the building, whatever it is doing.
         self.houses_beast(b.anchor)

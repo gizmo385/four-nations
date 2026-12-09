@@ -2,7 +2,6 @@
 //! a power source on the bank reaches further and burns no fuel.
 
 use super::*;
-use crate::building::FuelDef;
 use crate::defs::{BUNDLED_FILES, BiomeId, DefsError, Terrain};
 use crate::geom::{Footprint, Grid};
 use crate::jobs::JobKind;
@@ -145,17 +144,10 @@ fn the_base_radius_becomes_the_larger_of_its_own_and_the_banks() {
 
 #[test]
 fn an_engine_on_the_bank_posts_no_refuel_haul() {
-    let mut defs = Defs::bundled();
+    let defs = Defs::bundled();
     let id = defs.building_id("steam_engine").unwrap();
-    // #433 gives the engine a bunker; this stands in for it.
-    let wood = defs.item_id("wood").unwrap();
-    defs.buildings[id.0 as usize].fuel = Some(FuelDef {
-        item: wood,
-        items: vec![wood],
-        bunker: 6,
-        per_minute: Some(1.0),
-        micros_per_tick: 1000,
-    });
+    // The engine's own wood bunker (#433).
+    assert!(defs.building(id).fuel.is_some());
     let refuels = |w: &World, p: Pos| w.jobs.iter().any(|j| j.kind == JobKind::Refuel { pos: p });
     for known in [false, true] {
         let mut w = World::with_map(1, shore(Terrain::Water), Nation::Fire, &[at(30, 8)], &defs);

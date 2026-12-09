@@ -12,6 +12,11 @@
 //! *its* footprint falls within that reach; two sources in reach of one consumer don't stack,
 //! so `sources_reaching` picks the best `boost` among them.
 //!
+//! A source with a fuel bunker (the Steam Engine burns wood, #433) gives no power while the
+//! bunker is empty (`World::fuel_lit`), and burns only while a consumer in its own reach is being
+//! worked (`powering_work`, `fuel.rs`'s `fuel_in_use`). One on the bank, or with a `fuel_free`
+//! upgrade known, needs none.
+//!
 //! `World::power_at` is the per-tile query a client reads (#429); `World::power_boost` and
 //! `World::power_boost_millis` are what `world/forge.rs`'s recipe batches and `world/study.rs`'s
 //! seats scale their rate by. `boost_millis` (`boost * 1000`, rounded at load) keeps the study
@@ -80,6 +85,7 @@ impl World {
     fn sources_reaching(&self, footprint: Footprint, defs: &Defs) -> Vec<(Pos, PowerDef)> {
         let mut reaching: Vec<(Pos, PowerDef)> = self
             .of_kind(Kind::Power)
+            .filter(|b| self.fuel_lit(b, defs))
             .filter_map(|b| {
                 let source = b.anchor;
                 let def = self.power_def(source, defs)?;
@@ -100,6 +106,21 @@ impl World {
         reaching
     }
 
+    /// Whether the power source anchored on `source` is driving work right now (#433): a
+    /// `uses_power` building within its own reach has a unit inside at a job (not there for a
+    /// need). What a fuelled source's bunker burns on (`fuel.rs`'s `fuel_in_use`).
+    pub(super) fn powering_work(&self, source: Pos, defs: &Defs) -> bool {
+        let Some(def) = self.power_def(source, defs) else { return false };
+        self.buildings()
+            .filter(|b| defs.building(b.id).uses_power)
+            .filter(|b| self.source_reaches(source, &def, &b.footprint()))
+            .any(|b| {
+                self.units.iter().any(|u| {
+                    u.inside == Some(b.anchor) && u.job_task.is_some() && u.need_task.is_none()
+                })
+            })
+    }
+
     /// Whether the source anchored on `source` reaches any tile of `footprint`.
     fn source_reaches(&self, source: Pos, def: &PowerDef, footprint: &Footprint) -> bool {
         let reach = def.radius_for(self.modifiers.power_generation);
@@ -110,6 +131,7 @@ impl World {
     /// The best source reaching any tile of a run, if the run is live.
     fn run_source(&self, tiles: &[Pos], defs: &Defs) -> Option<(Pos, PowerDef)> {
         self.of_kind(Kind::Power)
+            .filter(|b| self.fuel_lit(b, defs))
             .filter_map(|b| {
                 let def = self.power_def(b.anchor, defs)?;
                 tiles
@@ -196,3 +218,6 @@ impl World {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod engine_tests;
