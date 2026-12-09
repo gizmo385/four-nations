@@ -433,9 +433,16 @@ Power (the steam engine, lightning station, a grid) is out of scope: #255.
 | `healing` | 120 | herbalism | Healing Hut (hurt settlers rest and mend, #375); healer job and ability: healing water still wait on #358 |
 | `tide_mills` | 250 | irrigation | Tide Mill (a power source built on the bank, #200); power_generation ×1.25 |
 | `water_travel` | 250 | fishing, ice_construction | canoes and ice skiffs; units can cross water tiles (#127) |
-| `spirit_oasis` | 500 | healing, tide_mills | spirit oasis (chi and mood regeneration, #127); water_work ×1.25 |
+| `spirit_oasis` | 500 | healing, tide_mills | Spirit Oasis (chi regeneration, #202); water_work ×1.25; power_generation ×1.25 (#450) |
 
-`ice_construction` (#27), `irrigation` (#126) and `tide_mills` (#200) unlock a concrete def so far; the rest stay
+**The Spirit Oasis (#202).** A 2x2, solid pool (20 stone and 2 tools, 120 s of work), Water's
+500-point capstone building. Settlers within 4 tiles of its footprint (Chebyshev) regain chi 2x
+as fast, awake or asleep. It is a `[building.aura]` with `chi_regen = 2.0`, read where chi
+regenerates, exactly like the High Temple's (#723): the best aura in reach applies and two never
+stack. Radius 4 and 2x are placeholders until #358 settles how chi and mastery pace together;
+retuning them is one line of TOML. Mood regeneration waits until a mood system exists.
+
+`ice_construction` (#27), `irrigation` (#126), `tide_mills` (#200) and `spirit_oasis` (#202) unlock a concrete def so far; the rest stay
 modifier-only or empty until the issues above add the mechanics they need. A headless playtest
 (`crates/sim/tests/research_water.rs`) following the pacing assumptions above researches the whole
 Water tree (2440 points, up from 2190 since #383 added the shared `prospecting` tech) in about

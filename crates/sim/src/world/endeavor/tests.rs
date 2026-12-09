@@ -187,11 +187,11 @@ fn every_building_targets_are_computed_per_nation() {
     // (#369), Map Room (#402) and Herb Garden (#390), the Mine Shaft and Deep Mine for Earth
     // (#373), the Healing Hut and Fishing Dock for Water (#375, #374), and the Tide Mill for
     // Water (#200), the Hot Spring Mill and Terrace for Earth (#448, #372), and the shared
-    // Cistern (#431)): Air 12, Water 13, Earth 14 and Fire 13 reachable, minus the bundled sign's
+    // Cistern (#431), and the Spirit Oasis for Water (#202)): Air 12, Water 14, Earth 14 and Fire 13 reachable, minus the bundled sign's
     // `spare = 1`.
     assert_eq!(
         targets,
-        [(Nation::Air, 11), (Nation::Water, 12), (Nation::Earth, 13), (Nation::Fire, 12)]
+        [(Nation::Air, 11), (Nation::Water, 13), (Nation::Earth, 13), (Nation::Fire, 12)]
     );
 }
 

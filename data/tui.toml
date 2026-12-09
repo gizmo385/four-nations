@@ -640,6 +640,12 @@ ascii = "C"
 fg = [235, 215, 150]
 
 # The Spirit Garden (#1030, F6c).
+# The Spirit Oasis (#202): Water's pool where chi returns faster.
+[building.spirit_oasis]
+glyph = "⊙"
+ascii = "q"
+fg = [140, 210, 240]
+
 [building.spirit_garden]
 glyph = "⊚"
 ascii = "g"
