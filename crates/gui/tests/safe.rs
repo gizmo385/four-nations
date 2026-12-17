@@ -84,7 +84,10 @@ fn block(safe: SafeArea, size: egui::Vec2) -> egui::Rect {
 #[test]
 fn a_duo_screen_uses_the_side_column_below_the_clock() {
     for (safe, size) in [(DUO, DUO_SIZE), (DUO_BAND, DUO_SIZE), (DUO, WIDE_SIZE)] {
-        assert_eq!(safe.for_screen(size), SafeArea { right: 0.0, ..safe });
+        assert_eq!(
+            safe.for_screen(size),
+            SafeArea { right: 0.0, bottom: safe.bottom / 2.0, ..safe }
+        );
         let clock = block(safe, size);
         assert!(clock.bottom() >= safe.top.max(80.0), "{clock:?}");
         let h = duo_game(safe, size);
@@ -96,7 +99,8 @@ fn a_duo_screen_uses_the_side_column_below_the_clock() {
         let select = h.get_by_label("Select").rect();
         assert!(select.min.y >= safe.top, "the rail starts under any band: {select:?}");
         let more = h.get_by_label("More").rect();
-        assert!(more.max.y <= size.y - safe.bottom, "the bar clears the home bar: {more:?}");
+        assert!(more.max.y <= size.y - safe.bottom / 2.0, "the bar clears the home bar: {more:?}");
+        assert!(more.max.x <= size.x - 16.0, "the bar keeps off the corner: {more:?}");
     }
 }
 

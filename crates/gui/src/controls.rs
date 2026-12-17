@@ -650,13 +650,18 @@ pub fn action_bar(
         let hint = bar.message.clone().or_else(|| bar.items.first().map(|h| h.text()));
         let buttons = actions(app);
         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-            ui.add_space(6.0);
-            let height = bar_height(ui.ctx()) - 8.0;
-            let size = vec2(height, height);
+            // Off the screen's rounded corner where nothing else keeps the bar from the edge
+            // (a status column the game draws over, #1144).
+            let corner = if crate::frame::status_corners(ui.ctx()).is_empty() { 0.0 } else { 10.0 };
+            ui.add_space(6.0 + corner);
+            // Every button the same height, a little inside the bar's: egui grows a text button
+            // to the interact height, which on touch is the whole bar.
+            let height = bar_height(ui.ctx()) - 4.0;
+            ui.spacing_mut().interact_size.y = height;
             let r = rail_button(
                 ui,
                 &look,
-                size.max(vec2(TARGET, 0.0)),
+                vec2(TARGET, height),
                 MORE_ICON,
                 ("More", ""),
                 controls.more_open,
