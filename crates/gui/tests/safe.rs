@@ -84,23 +84,25 @@ fn block(safe: SafeArea, size: egui::Vec2) -> egui::Rect {
 #[test]
 fn a_duo_screen_uses_the_side_column_below_the_clock() {
     for (safe, size) in [(DUO, DUO_SIZE), (DUO_BAND, DUO_SIZE), (DUO, WIDE_SIZE)] {
-        assert_eq!(
-            safe.for_screen(size),
-            SafeArea { right: 0.0, bottom: safe.bottom / 2.0, ..safe }
-        );
+        let kept = safe.for_screen(size);
+        let corner = fn_gui::frame::CORNER_MARGIN;
+        assert_eq!(kept.right, corner, "only the corner margin of the column");
+        assert_eq!((kept.left, kept.top), (corner, safe.top.max(corner)));
+        assert_eq!(kept.bottom, (safe.bottom / 2.0).max(corner));
         let clock = block(safe, size);
         assert!(clock.bottom() >= safe.top.max(80.0), "{clock:?}");
         let h = duo_game(safe, size);
         let pause = h.get_by_label("Pause").rect();
         assert!(!pause.intersects(clock), "{size:?}: Pause clears the clock: {pause:?}");
-        // Across, it sits where it would with no column at all.
+        // Across, it sits where it would with no column at all, less the corner margin.
         let open = duo_game(SafeArea { right: 0.0, ..safe }, size).get_by_label("Pause").rect();
-        assert_eq!(pause.max.x, open.max.x, "{size:?}: the column is used");
+        assert_eq!(pause.max.x, open.max.x - corner, "{size:?}: the column is used");
         let select = h.get_by_label("Select").rect();
         assert!(select.min.y >= safe.top, "the rail starts under any band: {select:?}");
         let more = h.get_by_label("More").rect();
-        assert!(more.max.y <= size.y - safe.bottom / 2.0, "the bar clears the home bar: {more:?}");
-        assert!(more.max.x <= size.x - 16.0, "the bar keeps off the corner: {more:?}");
+        assert!(more.max.y <= size.y - kept.bottom, "the bar clears the home bar: {more:?}");
+        assert!(more.max.x <= size.x - corner, "the bar keeps off the corner: {more:?}");
+        assert!(select.min.x >= corner && select.min.y >= corner, "the rail too: {select:?}");
     }
 }
 
