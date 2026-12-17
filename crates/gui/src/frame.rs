@@ -257,6 +257,10 @@ pub const SIDE_NOTCH_MAX_HEIGHT: f32 = 500.0;
 /// the column's width (the iPhone Duo's: about 80 points under a column about 68 wide).
 pub const STATUS_BLOCK_ASPECT: f32 = 1.3;
 
+/// How much of the home indicator's inset a screen with a status column keeps clear
+/// ([`SafeArea::for_screen`]).
+pub const HOME_BAR_SHARE: f32 = 0.5;
+
 /// Where [`SafeArea::status_corners`] are kept for the frame's widgets to read.
 fn corners_id() -> Id {
     Id::unique("fn_gui status corners")
@@ -275,8 +279,16 @@ impl SafeArea {
     /// A status column only has anything at its top: the clock and the signal. So the game
     /// runs to both side edges, and the few widgets at the screen's top corners step around
     /// that block ([`SafeArea::status_corners`]), rather than the whole column going unused.
+    ///
+    /// On such a screen the bottom inset is only the home indicator's line, under the middle:
+    /// the bottom bar keeps [`HOME_BAR_SHARE`] of it clear, so it sits low and the screen's
+    /// bottom edge isn't a second empty bar under it.
     pub fn for_screen(self, size: egui::Vec2) -> Self {
-        if self.side_column(size) { Self { left: 0.0, right: 0.0, ..self } } else { self }
+        if self.side_column(size) {
+            Self { left: 0.0, right: 0.0, bottom: self.bottom * HOME_BAR_SHARE, ..self }
+        } else {
+            self
+        }
     }
 
     /// The clock and signal block at the top of each status column on `screen`, which

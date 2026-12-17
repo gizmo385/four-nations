@@ -50,6 +50,8 @@ layout.
   floating time controls, the side panel's and drawer's tops, a page's close button) step around
   the clock's block (`SafeArea::status_corners`). A phone held sideways keeps its side insets,
   because its notch runs the side's whole height (`SafeArea::for_screen`).
+  Such a screen also keeps only half its bottom inset clear (the home indicator's line), and the
+  action bar keeps 10 points more off the corner on the column's side.
 - The canvas gets `touch-action: none`, `-webkit-touch-callout: none` and `user-select: none`,
   so the browser doesn't scroll the page, zoom it, or show a callout on a long press.
 
