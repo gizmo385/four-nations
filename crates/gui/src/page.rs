@@ -209,6 +209,9 @@ pub fn show(
         )
     };
 
+    // Left of a status block in the top right corner (the iPhone Duo's clock), still on the
+    // top edge.
+    let at = at.translate(vec2(-crate::frame::status_shift_left(ui.ctx(), at), 0.0));
     if !touch {
         close_button(ui, look, at, &mut out);
     }
