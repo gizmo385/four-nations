@@ -253,22 +253,91 @@ pub struct SafeArea {
 /// where the notch or the island sits down one side from top to bottom.
 pub const SIDE_NOTCH_MAX_HEIGHT: f32 = 500.0;
 
+/// How tall the clock and signal block at the top of a side status column is, as a multiple of
+/// the column's width (the iPhone Duo's: about 80 points under a column about 68 wide).
+pub const STATUS_BLOCK_ASPECT: f32 = 1.3;
+
+/// Where [`SafeArea::status_corners`] are kept for the frame's widgets to read.
+fn corners_id() -> Id {
+    Id::unique("fn_gui status corners")
+}
+
 impl SafeArea {
-    /// The insets the layout keeps clear of on a screen of `size` points.
-    ///
-    /// A taller screen with a top inset as well as side ones (the iPhone Duo, whose status bar
-    /// is a band across the top and a column down one side) only has anything in that column
-    /// beside the band: the clock and the signal. So the game takes the band off the top and runs
-    /// to both side edges under it, rather than giving up the whole column. A phone held sideways
-    /// keeps every inset, because its notch runs the side's whole height.
-    pub fn for_screen(self, size: egui::Vec2) -> Self {
-        if size.y > SIDE_NOTCH_MAX_HEIGHT && self.top > 0.0 {
-            Self { left: 0.0, right: 0.0, ..self }
-        } else {
-            self
-        }
+    /// Whether the side insets are a status column (the iPhone Duo's status bar, down one side
+    /// of a taller screen) rather than a notch running the side's whole height (a phone held
+    /// sideways, 500 points tall or less).
+    fn side_column(self, size: egui::Vec2) -> bool {
+        size.y > SIDE_NOTCH_MAX_HEIGHT && (self.left > 0.0 || self.right > 0.0)
     }
 
+    /// The insets the layout keeps clear of on a screen of `size` points.
+    ///
+    /// A status column only has anything at its top: the clock and the signal. So the game
+    /// runs to both side edges, and the few widgets at the screen's top corners step around
+    /// that block ([`SafeArea::status_corners`]), rather than the whole column going unused.
+    pub fn for_screen(self, size: egui::Vec2) -> Self {
+        if self.side_column(size) { Self { left: 0.0, right: 0.0, ..self } } else { self }
+    }
+
+    /// The clock and signal block at the top of each status column on `screen`, which
+    /// [`SafeArea::for_screen`] no longer keeps clear: as wide as the inset, and
+    /// [`STATUS_BLOCK_ASPECT`] times that tall (or the top inset, if that is taller).
+    pub fn status_corners(self, screen: egui::Rect) -> Vec<egui::Rect> {
+        if !self.side_column(screen.size()) {
+            return Vec::new();
+        }
+        let block = |inset: f32| vec2(inset, (inset * STATUS_BLOCK_ASPECT).max(self.top));
+        let mut corners = Vec::new();
+        if self.left > 0.0 {
+            corners.push(egui::Rect::from_min_size(screen.left_top(), block(self.left)));
+        }
+        if self.right > 0.0 {
+            let size = block(self.right);
+            corners.push(egui::Rect::from_min_size(screen.right_top() - vec2(size.x, 0.0), size));
+        }
+        corners
+    }
+}
+
+/// The status blocks this frame steps around ([`SafeArea::status_corners`]); none on a screen
+/// without a status column.
+pub fn status_corners(ctx: &egui::Context) -> Vec<Rect> {
+    ctx.data(|d| d.get_temp::<Vec<Rect>>(corners_id())).unwrap_or_default()
+}
+
+/// How far down something whose top edge spans `x` at height `top` must move to clear the status
+/// blocks: 0 where it doesn't meet one.
+pub fn status_drop(ctx: &egui::Context, x: egui::Rangef, top: f32) -> f32 {
+    status_corners(ctx)
+        .iter()
+        .filter(|c| c.x_range().intersects(x) && c.top() <= top && top < c.bottom())
+        .map(|c| c.bottom() - top)
+        .fold(0.0, f32::max)
+}
+
+/// A panel frame's inner margin that starts its contents below a status block.
+fn below_status(drop: f32) -> egui::Margin {
+    egui::Margin { top: drop.ceil().min(f32::from(i8::MAX)) as i8, ..egui::Margin::ZERO }
+}
+
+/// How far down the contents of a panel at the window's `side` edge (`-1.0` left, `1.0` right)
+/// must start to clear a status block.
+fn edge_drop(ctx: &egui::Context, window: Rect, side: f32) -> f32 {
+    let x = if side < 0.0 { window.left() } else { window.right() - 1.0 };
+    status_drop(ctx, egui::Rangef::new(x, x + 1.0), window.top())
+}
+
+/// How far left `rect` must move to clear a status block on the right: 0 where it doesn't meet
+/// one.
+pub fn status_shift_left(ctx: &egui::Context, rect: Rect) -> f32 {
+    status_corners(ctx)
+        .iter()
+        .filter(|c| c.intersects(rect))
+        .map(|c| rect.right() - c.left())
+        .fold(0.0, f32::max)
+}
+
+impl SafeArea {
     /// `rect` less the insets.
     pub fn inside(&self, rect: egui::Rect) -> egui::Rect {
         egui::Rect::from_min_max(
@@ -348,6 +417,8 @@ impl Frame {
     }
 
     fn show_safe(&mut self, root: &mut Ui, shell: &mut Shell, palette: &Palette) {
+        let corners = self.safe.status_corners(root.max_rect());
+        root.ctx().data_mut(|d| d.insert_temp(corners_id(), corners));
         if self.safe == SafeArea::default() {
             return self.show_inside(root, shell, palette);
         }
@@ -533,11 +604,12 @@ impl Frame {
         let live = !screen.asking() && !screen.helping() && !shell.exit_prompt;
         let panel_fill = to_egui(palette.token(palette.theme.panel), Color32::BLACK);
         let mut keys = Vec::new();
+        let drop = edge_drop(root.ctx(), root.available_rect_before_wrap(), 1.0);
         egui::Panel::right("side")
             .default_size(PANEL_DEFAULT)
             .size_range(PANEL_RANGE.0..=PANEL_RANGE.1)
             .resizable(true)
-            .frame(egui::Frame::NONE.fill(panel_fill))
+            .frame(egui::Frame::NONE.fill(panel_fill).inner_margin(below_status(drop)))
             .show(root, |ui| {
                 keys.extend(embark::side(ui, screen, defs, palette, metrics, live));
             });
@@ -583,10 +655,11 @@ impl Frame {
             let width =
                 if wide { crate::controls::RAIL_WIDE } else { crate::controls::RAIL_NARROW };
             let mut keys = Vec::new();
+            let drop = edge_drop(root.ctx(), window, -1.0);
             egui::Panel::left("rail")
                 .exact_size(width)
                 .resizable(false)
-                .frame(egui::Frame::NONE.fill(panel_fill))
+                .frame(egui::Frame::NONE.fill(panel_fill).inner_margin(below_status(drop)))
                 .show(root, |ui| {
                     keys = crate::controls::rail(ui, app, palette, wide, live);
                 });
@@ -603,11 +676,12 @@ impl Frame {
             self.controls.drawer_open = false;
             let mut clicks = Vec::new();
             let mut actions = Vec::new();
+            let drop = edge_drop(root.ctx(), window, 1.0);
             egui::Panel::right("side")
                 .default_size(PANEL_DEFAULT)
                 .size_range(PANEL_RANGE.0..=PANEL_RANGE.1)
                 .resizable(true)
-                .frame(egui::Frame::NONE.fill(panel_fill))
+                .frame(egui::Frame::NONE.fill(panel_fill).inner_margin(below_status(drop)))
                 .show(root, |ui| {
                     clicks = side::show(ui, app, palette, metrics, live, &mut actions);
                 });
@@ -664,13 +738,39 @@ impl Frame {
             // In a compact window the time controls float at the map's top right while the
             // drawer is closed, and More with them; otherwise More has its corner when the rail
             // (and its bar) is off.
-            let mut notices_at = map_rect;
+            // What sits in the map's top corners steps below a status block there.
+            let ctx = ui.ctx().clone();
+            let top_right = Rect::from_min_max(
+                map_rect.min
+                    + vec2(
+                        0.0,
+                        status_drop(
+                            &ctx,
+                            (map_rect.right() - 1.0..=map_rect.right()).into(),
+                            map_rect.top(),
+                        ),
+                    ),
+                map_rect.max,
+            );
+            let top_left = Rect::from_min_max(
+                map_rect.min
+                    + vec2(
+                        0.0,
+                        status_drop(
+                            &ctx,
+                            (map_rect.left()..=map_rect.left() + 1.0).into(),
+                            map_rect.top(),
+                        ),
+                    ),
+                map_rect.max,
+            );
+            let mut notices_at = top_right;
             if self.watch_only {
                 // A replay has its own pace controls; the game's would only look like them.
             } else if compact && !self.controls.drawer_open {
                 let keys = crate::controls::float_time(
                     ui.ctx(),
-                    map_rect,
+                    top_right,
                     app,
                     palette,
                     live,
@@ -685,10 +785,10 @@ impl Frame {
                 // Beside the open drawer, not over it.
                 notices_at.max.x -= PANEL_DEFAULT.min(map_rect.width() * 0.75);
                 if !rail && live {
-                    crate::controls::corner_more(ui.ctx(), map_rect, palette, &mut self.controls);
+                    crate::controls::corner_more(ui.ctx(), top_left, palette, &mut self.controls);
                 }
             } else if !rail && live {
-                crate::controls::corner_more(ui.ctx(), map_rect, palette, &mut self.controls);
+                crate::controls::corner_more(ui.ctx(), top_left, palette, &mut self.controls);
             }
             // The corner notices (#945), over the map's top right.
             let watched;
@@ -755,6 +855,9 @@ impl Frame {
                 }
                 ui.painter().rect_filled(drawer, 0.0, panel_fill);
                 ui.painter().vline(drawer.left(), drawer.y_range(), egui::Stroke::new(1.0, edge));
+                // Its contents start below a status block over its top.
+                let drop = status_drop(ui.ctx(), drawer.x_range(), drawer.top());
+                let drawer = Rect::from_min_max(drawer.min + vec2(0.0, drop), drawer.max);
                 if crate::controls::drawer_close(ui, palette, drawer.min) {
                     close = true;
                 }

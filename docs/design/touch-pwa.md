@@ -44,11 +44,12 @@ layout.
   shell knows the game is paused.
 - `index.html` gets `viewport-fit=cover`, and the egui frame keeps its controls inside
   `env(safe-area-inset-*)` (the notch and the home indicator), which the page passes to the wasm.
-  One exception: on a screen taller than 500 points with a top inset (the iPhone Duo, whose
-  status bar is a band across the top and a column down one side), the side insets are dropped
-  and the game runs to both edges under the band, since the column holds nothing below the clock.
-  A phone held sideways keeps them, because its notch runs the side's whole height
-  (`SafeArea::for_screen`).
+  One exception: on a screen taller than 500 points with a side inset (the iPhone Duo, whose
+  status bar is a column down one side with the clock and signal at its top), the side insets
+  are dropped and the game runs to both edges. Only the widgets in the screen's top corners (the
+  floating time controls, the side panel's and drawer's tops, a page's close button) step around
+  the clock's block (`SafeArea::status_corners`). A phone held sideways keeps its side insets,
+  because its notch runs the side's whole height (`SafeArea::for_screen`).
 - The canvas gets `touch-action: none`, `-webkit-touch-callout: none` and `user-select: none`,
   so the browser doesn't scroll the page, zoom it, or show a callout on a long press.
 
