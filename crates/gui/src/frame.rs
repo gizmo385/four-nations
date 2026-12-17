@@ -249,7 +249,26 @@ pub struct SafeArea {
     pub left: f32,
 }
 
+/// The tallest screen, in points, whose side insets run its whole height: a phone held sideways,
+/// where the notch or the island sits down one side from top to bottom.
+pub const SIDE_NOTCH_MAX_HEIGHT: f32 = 500.0;
+
 impl SafeArea {
+    /// The insets the layout keeps clear of on a screen of `size` points.
+    ///
+    /// A taller screen with a top inset as well as side ones (the iPhone Duo, whose status bar
+    /// is a band across the top and a column down one side) only has anything in that column
+    /// beside the band: the clock and the signal. So the game takes the band off the top and runs
+    /// to both side edges under it, rather than giving up the whole column. A phone held sideways
+    /// keeps every inset, because its notch runs the side's whole height.
+    pub fn for_screen(self, size: egui::Vec2) -> Self {
+        if size.y > SIDE_NOTCH_MAX_HEIGHT && self.top > 0.0 {
+            Self { left: 0.0, right: 0.0, ..self }
+        } else {
+            self
+        }
+    }
+
     /// `rect` less the insets.
     pub fn inside(&self, rect: egui::Rect) -> egui::Rect {
         egui::Rect::from_min_max(
@@ -336,7 +355,7 @@ impl Frame {
         let fill = to_egui(palette.token(palette.theme.panel), Color32::BLACK);
         let whole = root.max_rect();
         root.painter().rect_filled(whole, 0.0, fill);
-        let inner = self.safe.inside(whole);
+        let inner = self.safe.for_screen(whole.size()).inside(whole);
         root.scope_builder(UiBuilder::new().max_rect(inner), |ui| {
             ui.set_clip_rect(inner);
             self.show_inside(ui, shell, palette);

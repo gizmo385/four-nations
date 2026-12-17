@@ -8,7 +8,7 @@
 //!
 //! | Step | Click | Keys |
 //! |---|---|---|
-//! | TITLE | a row | `Up`/`Down` to the row, then `Enter` |
+//! | TITLE | a row, or the Playtest starts link in the corner | `Up`/`Down` to it, then `Enter` |
 //! | NATION | a nation's row (double-click) | its digit `1`-`4` (then `Enter`) |
 //! | NATION | `Choose` / `Back` | `Enter` / `Esc` |
 //! | SEED | a row | `Up`/`Down` to the row |
@@ -307,7 +307,48 @@ pub fn show(ui: &mut Ui, screen: &TitleScreen, defs: &Defs, palette: &Palette) -
             },
         );
     });
+    if screen.page == Page::Menu {
+        playtest_link(ui, screen, avail, &look, &mut keys);
+    }
     keys
+}
+
+/// Playtest starts (#1025), a way in for testing rather than for playing: a small link in the
+/// bottom right corner, not a row in the menu's box. It is still on the menu's `Up`/`Down` list,
+/// in the same place, and takes the highlight like a row when the arrows reach it.
+fn playtest_link(
+    ui: &mut Ui,
+    screen: &TitleScreen,
+    avail: Rect,
+    look: &Look,
+    keys: &mut Vec<KeyEvent>,
+) {
+    let items = screen.items();
+    let Some(i) = items.iter().position(|&item| item == MenuItem::Playtest) else { return };
+    let label = MenuItem::Playtest.label();
+    let selected = i == screen.cursor;
+    let font = mono(BODY - 2.0);
+    let width = ui.painter().layout_no_wrap(label.to_owned(), font.clone(), look.dim).size().x;
+    let size = vec2(width + 2.0 * ROW_PAD + 14.0, 30.0);
+    let rect = Align2::RIGHT_BOTTOM.anchor_size(avail.right_bottom() - vec2(12.0, 10.0), size);
+    let response = ui.interact(rect, ui.scope_id().with("playtest link"), Sense::CLICK);
+    response.widget_info(|| egui::WidgetInfo::selected(egui::Role::Button, true, selected, label));
+    let hovered = response.hovered();
+    let painter = ui.painter();
+    if selected {
+        painter.rect(rect, 0.0, look.select, Stroke::new(1.0, look.accent), StrokeKind::Inside);
+    } else if hovered {
+        painter.rect_stroke(rect, 0.0, Stroke::new(1.0, look.soft), StrokeKind::Inside);
+    }
+    let ink = if selected || hovered { look.accent_text } else { look.dim };
+    let pointer = selected.then_some(("▸", look.accent));
+    centred(painter, rect.translate(vec2(7.0, 0.0)), label, font, ink, 0.0, pointer);
+    if hovered {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if response.clicked() {
+        keys.extend(menu_click(screen.cursor, i));
+    }
 }
 
 /// `◆ FOUR NATIONS ◆`, the terminal's own title, large and in the accent.
@@ -340,6 +381,10 @@ fn menu(ui: &mut Ui, screen: &TitleScreen, defs: &Defs, look: &Look, keys: &mut 
     ui.add(dim(look, words::WELCOME));
     ui.add_space(8.0);
     for (i, item) in screen.items().into_iter().enumerate() {
+        // Playtest starts is the corner link ([`playtest_link`]), not a row.
+        if item == MenuItem::Playtest {
+            continue;
+        }
         let selected = i == screen.cursor;
         // Continue says which save it would load.
         let detail = match (item, &screen.continue_slot) {

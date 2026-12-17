@@ -284,3 +284,21 @@ fn a_long_save_name_and_seed_stay_inside_the_continue_row() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Playtest starts is a small link in the bottom right corner, not a row in the menu's box, and
+/// a click on it opens the playtest step as `Down`s and `Enter` would.
+#[test]
+fn playtest_starts_is_a_corner_link() {
+    let mut app = GuiApp::with_shell(Shell::new_title(SIZE, None, 42));
+    let mut h = harness(&mut app);
+    h.run_steps(2);
+    let link = h.get_by_label("Playtest starts").rect();
+    let load = h.get_by_label("Load").rect();
+    assert!(link.height() < load.height(), "smaller than a row: {link:?}");
+    assert!(link.max.x > WINDOW.x - 40.0, "at the right edge: {link:?}");
+    assert!(link.min.y > load.max.y + 100.0, "well below the box: {link:?}");
+    h.get_by_label("Playtest starts").click();
+    h.run_steps(2);
+    drop(h);
+    assert_eq!(page(&app), Page::Playtest { cursor: 0 });
+}
