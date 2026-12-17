@@ -261,6 +261,11 @@ pub const STATUS_BLOCK_ASPECT: f32 = 1.3;
 /// ([`SafeArea::for_screen`]).
 pub const HOME_BAR_SHARE: f32 = 0.5;
 
+/// What a screen with a status column keeps clear along every edge, in points, for its rounded
+/// corners: with no inset to keep them off it, widgets at an edge were cut off where it curves
+/// (the title's hint badge, the rail's first button). 16 clears a corner radius up to about 55.
+pub const CORNER_MARGIN: f32 = 16.0;
+
 /// Where [`SafeArea::status_corners`] are kept for the frame's widgets to read.
 fn corners_id() -> Id {
     Id::unique("fn_gui status corners")
@@ -282,10 +287,16 @@ impl SafeArea {
     ///
     /// On such a screen the bottom inset is only the home indicator's line, under the middle:
     /// the bottom bar keeps [`HOME_BAR_SHARE`] of it clear, so it sits low and the screen's
-    /// bottom edge isn't a second empty bar under it.
+    /// bottom edge isn't a second empty bar under it. Every edge keeps [`CORNER_MARGIN`] for the
+    /// screen's rounded corners.
     pub fn for_screen(self, size: egui::Vec2) -> Self {
         if self.side_column(size) {
-            Self { left: 0.0, right: 0.0, bottom: self.bottom * HOME_BAR_SHARE, ..self }
+            Self {
+                left: CORNER_MARGIN,
+                right: CORNER_MARGIN,
+                top: self.top.max(CORNER_MARGIN),
+                bottom: (self.bottom * HOME_BAR_SHARE).max(CORNER_MARGIN),
+            }
         } else {
             self
         }
