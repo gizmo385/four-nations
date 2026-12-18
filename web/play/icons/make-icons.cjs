@@ -1,5 +1,5 @@
 // Renders icon.txt (the 16-pixel app icon, #974) to the PNGs the manifest and the iOS
-// apple-touch-icon name. Run after changing icon.txt and commit the PNGs:
+// apple-touch-icon name, and the browser tab's 32-pixel favicon. Run after changing icon.txt and commit the PNGs:
 //
 //   node web/play/icons/make-icons.cjs
 //
@@ -15,6 +15,7 @@ const dir = __dirname;
 const SIZE = 16;
 // [file, image size, block size]: the art is SIZE * block pixels, centred.
 const OUTPUTS = [
+  ['icon-32.png', 32, 2],
   ['icon-180.png', 180, 11],
   ['icon-192.png', 192, 12],
   ['icon-512.png', 512, 32],

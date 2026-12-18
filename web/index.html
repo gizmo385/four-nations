@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Four Nations replays</title>
+<!-- The game's icon (web/play/icons/, #974), so the site's root has one in a tab and on a home
+     screen too. The files are play/'s: `xtask web-gui` puts them there. -->
+<link rel="apple-touch-icon" sizes="180x180" href="play/icons/icon-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="play/icons/icon-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="play/icons/icon-192.png">
 <!-- The web replayer (#595, #999): fn_gui's own wasm (the game at /play/) on a canvas marked
      data-app="replay", replaying a run log in the browser (crates/gui/src/replay.rs). This page
      only picks the log: "Open log…", the run list (runs/index.json, which `cargo xtask web LOG...`

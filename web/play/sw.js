@@ -16,6 +16,7 @@ const FILES = [
   `fn_gui.js?v=${BUILD}`,
   `fn_gui_bg.wasm?v=${BUILD}`,
   'manifest.webmanifest',
+  'icons/icon-32.png',
   'icons/icon-180.png',
   'icons/icon-192.png',
   'icons/icon-512.png',
