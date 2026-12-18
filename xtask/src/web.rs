@@ -219,8 +219,8 @@ pub fn build_gui(fast: bool) -> Result<PathBuf> {
 }
 
 /// The icons the page and the manifest name (#974), in web/play/icons/.
-const PLAY_ICONS: [&str; 4] =
-    ["icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
+const PLAY_ICONS: [&str; 5] =
+    ["icon-32.png", "icon-180.png", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 /// A short name for a build: 16 hex digits of FNV-1a over `bytes`.
 fn build_hash(bytes: &[u8]) -> String {
